@@ -1,0 +1,7 @@
+node_modules/
+platforms/
+hooks/
+.ns-vite-build/
+.worktrees/
+*.log
+todo.md

@@ -1,0 +1,23 @@
+@import 'tailwindcss/theme' layer(theme);
+@import 'tailwindcss/utilities' layer(utilities);
+
+@custom-variant dark (.ns-dark &);
+@custom-variant ios (.ns-ios &);
+@custom-variant android (.ns-android &);
+
+@theme {
+  --color-shop-purple: #5433EB;
+  --color-shop-purple-dark: #3E1FD6;
+  --color-shop-purple-soft: #EFEAFF;
+  --color-shop-ink: #111111;
+  --color-shop-muted: #6E6E73;
+  --color-shop-surface: #F5F5F7;
+  --color-shop-warm: #F4F4ED;
+  --color-shop-border: #E8E8EC;
+  --color-shop-green: #0E9F6E;
+  --color-shop-green-soft: #ECFDF5;
+}
+
+Page {
+  background-color: #FFFFFF;
+}
