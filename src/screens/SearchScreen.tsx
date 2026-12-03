@@ -1,7 +1,10 @@
+import { useRef } from 'react';
+import type { View } from '@nativescript/core';
 import { CATEGORIES, PRODUCTS, STORES, STORES_BY_ID } from '../data/catalog';
 import { type CategoryId, type Product, type SearchSort, type Store } from '../model/types';
 import { useShopStore } from '../state/shopStore';
 import { Icon } from '../ui/Icons';
+import { playTapPop, usePressMotion, useStaggerEnter } from '../ui/motion';
 import { ProductCard } from '../ui/ProductCard';
 import { SHOP_COLORS, SHOP_SHADOWS } from '../ui/theme';
 
@@ -98,6 +101,193 @@ function filterAndSortProducts(
   return sortProducts(filtered, sort);
 }
 
+function TrendingShopCard({
+  store,
+  index,
+  isFollowing,
+  onOpenStore,
+  onToggleFollow,
+}: {
+  readonly store: Store;
+  readonly index: number;
+  readonly isFollowing: boolean;
+  readonly onOpenStore: () => void;
+  readonly onToggleFollow: () => void;
+}) {
+  const cardEnter = useStaggerEnter(index, 'slideFromRight', undefined, 60, 5);
+  const cardPress = usePressMotion(0.97);
+  const followBtnRef = useRef<View | null>(null);
+
+  return (
+    <div
+      className="flex flex-col"
+      style={{
+        width: 248,
+        flexShrink: 0,
+        borderRadius: 18,
+        backgroundColor: SHOP_COLORS.white,
+        borderWidth: 1,
+        borderColor: SHOP_COLORS.borderLight,
+        boxShadow: SHOP_SHADOWS.card,
+        overflow: 'hidden',
+      }}
+      onLoaded={(args) => {
+        cardEnter(args);
+        cardPress(args);
+      }}
+      onClick={onOpenStore}
+    >
+      <div
+        className="relative"
+        style={{
+          width: '100%',
+          height: 86,
+          backgroundColor: store.accentHex,
+          overflow: 'hidden',
+        }}
+      >
+        <img
+          src={store.coverImageUrl}
+          style={{
+            width: '100%',
+            height: 86,
+            objectFit: 'cover',
+          }}
+        />
+        {store.shopCashBoostLabel ? (
+          <div
+            style={{
+              position: 'absolute',
+              top: 8,
+              left: 8,
+              backgroundColor: SHOP_COLORS.purple,
+              borderRadius: 999,
+              paddingLeft: 8,
+              paddingRight: 8,
+              paddingTop: 3,
+              paddingBottom: 3,
+            }}
+          >
+            <span
+              style={{
+                color: SHOP_COLORS.white,
+                fontSize: 10,
+                fontWeight: 700,
+              }}
+            >
+              {store.shopCashBoostLabel}
+            </span>
+          </div>
+        ) : null}
+      </div>
+
+      <div
+        className="flex flex-row items-center justify-between"
+        style={{ padding: 12, gap: 8 }}
+      >
+        <div
+          className="flex flex-row items-center"
+          style={{
+            gap: 10,
+            flexGrow: 1,
+            flexShrink: 1,
+            minWidth: 0,
+          }}
+        >
+          <div
+            className="flex items-center justify-center"
+            style={{
+              width: 38,
+              height: 38,
+              borderRadius: 999,
+              backgroundColor: store.avatarBgHex,
+              flexShrink: 0,
+            }}
+          >
+            <span
+              style={{
+                color: store.avatarTextHex,
+                fontSize: 13,
+                fontWeight: 800,
+              }}
+            >
+              {store.initials}
+            </span>
+          </div>
+
+          <div
+            className="flex flex-col"
+            style={{
+              flexGrow: 1,
+              flexShrink: 1,
+              minWidth: 0,
+              gap: 2,
+            }}
+          >
+            <div className="flex flex-row items-center" style={{ gap: 4 }}>
+              <span
+                style={{
+                  fontSize: 14,
+                  fontWeight: 700,
+                  color: SHOP_COLORS.ink,
+                  whiteSpace: 'nowrap',
+                  overflow: 'hidden',
+                  textOverflow: 'ellipsis',
+                }}
+              >
+                {store.name}
+              </span>
+              {store.verified ? (
+                <Icon name="verified" size={14} color={SHOP_COLORS.purple} />
+              ) : null}
+            </div>
+
+            <div className="flex flex-row items-center" style={{ gap: 3 }}>
+              <Icon name="star" size={11} color={SHOP_COLORS.ink} />
+              <span
+                style={{
+                  fontSize: 11,
+                  fontWeight: 600,
+                  color: SHOP_COLORS.inkSecondary,
+                }}
+              >
+                {`${store.rating.toFixed(1)} (${store.reviewCountLabel})`}
+              </span>
+            </div>
+          </div>
+        </div>
+
+        <button
+          style={{
+            flexShrink: 0,
+            borderRadius: 999,
+            paddingLeft: 12,
+            paddingRight: 12,
+            paddingTop: 6,
+            paddingBottom: 6,
+            backgroundColor: isFollowing ? SHOP_COLORS.surface : SHOP_COLORS.ink,
+            color: isFollowing ? SHOP_COLORS.ink : SHOP_COLORS.white,
+            fontSize: 12,
+            fontWeight: 700,
+            borderWidth: 0,
+            whiteSpace: 'nowrap',
+          }}
+          onLoaded={({ object }) => {
+            followBtnRef.current = object;
+          }}
+          onClick={(e: unknown) => {
+            stopEventPropagation(e);
+            playTapPop(followBtnRef.current, 'light');
+            onToggleFollow();
+          }}
+        >
+          {isFollowing ? 'Following' : 'Follow'}
+        </button>
+      </div>
+    </div>
+  );
+}
+
 /**
  * Search and catalog discovery screen with category, sort, and merchant filters.
  */
@@ -109,6 +299,8 @@ export function SearchScreen({
   readonly bottomInset: number;
 }) {
   const { state, dispatch } = useShopStore();
+  const categoryBtnRefs = useRef<Map<CategoryId, View>>(new Map());
+  const sortBtnRefs = useRef<Map<SearchSort, View>>(new Map());
   const trendingStores = filterTrendingStores(STORES, state.searchQuery);
   const matchingProducts = filterAndSortProducts(
     PRODUCTS,
@@ -235,9 +427,13 @@ export function SearchScreen({
                       borderWidth: 0,
                       whiteSpace: 'nowrap',
                     }}
-                    onClick={() =>
-                      dispatch({ type: 'setSearchCategory', category: category.id })
-                    }
+                    onLoaded={({ object }) => {
+                      categoryBtnRefs.current.set(category.id, object);
+                    }}
+                    onClick={() => {
+                      playTapPop(categoryBtnRefs.current.get(category.id) ?? null);
+                      dispatch({ type: 'setSearchCategory', category: category.id });
+                    }}
                   >
                     {category.label}
                   </button>
@@ -277,7 +473,13 @@ export function SearchScreen({
                       fontWeight: selected ? 700 : 600,
                       whiteSpace: 'nowrap',
                     }}
-                    onClick={() => dispatch({ type: 'setSearchSort', sort: option.id })}
+                    onLoaded={({ object }) => {
+                      sortBtnRefs.current.set(option.id, object);
+                    }}
+                    onClick={() => {
+                      playTapPop(sortBtnRefs.current.get(option.id) ?? null);
+                      dispatch({ type: 'setSearchSort', sort: option.id });
+                    }}
                   >
                     {option.label}
                   </button>
@@ -324,190 +526,26 @@ export function SearchScreen({
                   width: '100%',
                 }}
               >
-                {trendingStores.map((store) => {
-                  const isFollowing = state.followedStoreIds.includes(store.id);
-                  return (
-                    <div
-                      key={store.id}
-                      className="flex flex-col"
-                      style={{
-                        width: 248,
-                        flexShrink: 0,
-                        borderRadius: 18,
-                        backgroundColor: SHOP_COLORS.white,
-                        borderWidth: 1,
-                        borderColor: SHOP_COLORS.borderLight,
-                        boxShadow: SHOP_SHADOWS.card,
-                        overflow: 'hidden',
-                      }}
-                      onClick={() =>
-                        dispatch({
-                          type: 'pushOverlay',
-                          route: { kind: 'store', storeId: store.id },
-                        })
-                      }
-                    >
-                      <div
-                        className="relative"
-                        style={{
-                          width: '100%',
-                          height: 86,
-                          backgroundColor: store.accentHex,
-                          overflow: 'hidden',
-                        }}
-                      >
-                        <img
-                          src={store.coverImageUrl}
-                          style={{
-                            width: '100%',
-                            height: 86,
-                            objectFit: 'cover',
-                          }}
-                        />
-                        {store.shopCashBoostLabel ? (
-                          <div
-                            style={{
-                              position: 'absolute',
-                              top: 8,
-                              left: 8,
-                              backgroundColor: SHOP_COLORS.purple,
-                              borderRadius: 999,
-                              paddingLeft: 8,
-                              paddingRight: 8,
-                              paddingTop: 3,
-                              paddingBottom: 3,
-                            }}
-                          >
-                            <span
-                              style={{
-                                color: SHOP_COLORS.white,
-                                fontSize: 10,
-                                fontWeight: 700,
-                              }}
-                            >
-                              {store.shopCashBoostLabel}
-                            </span>
-                          </div>
-                        ) : null}
-                      </div>
-
-                      <div
-                        className="flex flex-row items-center justify-between"
-                        style={{ padding: 12, gap: 8 }}
-                      >
-                        <div
-                          className="flex flex-row items-center"
-                          style={{
-                            gap: 10,
-                            flexGrow: 1,
-                            flexShrink: 1,
-                            minWidth: 0,
-                          }}
-                        >
-                          <div
-                            className="flex items-center justify-center"
-                            style={{
-                              width: 38,
-                              height: 38,
-                              borderRadius: 999,
-                              backgroundColor: store.avatarBgHex,
-                              flexShrink: 0,
-                            }}
-                          >
-                            <span
-                              style={{
-                                color: store.avatarTextHex,
-                                fontSize: 13,
-                                fontWeight: 800,
-                              }}
-                            >
-                              {store.initials}
-                            </span>
-                          </div>
-
-                          <div
-                            className="flex flex-col"
-                            style={{
-                              flexGrow: 1,
-                              flexShrink: 1,
-                              minWidth: 0,
-                              gap: 2,
-                            }}
-                          >
-                            <div
-                              className="flex flex-row items-center"
-                              style={{ gap: 4 }}
-                            >
-                              <span
-                                style={{
-                                  fontSize: 14,
-                                  fontWeight: 700,
-                                  color: SHOP_COLORS.ink,
-                                  whiteSpace: 'nowrap',
-                                  overflow: 'hidden',
-                                  textOverflow: 'ellipsis',
-                                }}
-                              >
-                                {store.name}
-                              </span>
-                              {store.verified ? (
-                                <Icon
-                                  name="verified"
-                                  size={14}
-                                  color={SHOP_COLORS.purple}
-                                />
-                              ) : null}
-                            </div>
-
-                            <div
-                              className="flex flex-row items-center"
-                              style={{ gap: 3 }}
-                            >
-                              <Icon name="star" size={11} color={SHOP_COLORS.ink} />
-                              <span
-                                style={{
-                                  fontSize: 11,
-                                  fontWeight: 600,
-                                  color: SHOP_COLORS.inkSecondary,
-                                }}
-                              >
-                                {`${store.rating.toFixed(1)} (${store.reviewCountLabel})`}
-                              </span>
-                            </div>
-                          </div>
-                        </div>
-
-                        <button
-                          style={{
-                            flexShrink: 0,
-                            borderRadius: 999,
-                            paddingLeft: 12,
-                            paddingRight: 12,
-                            paddingTop: 6,
-                            paddingBottom: 6,
-                            backgroundColor: isFollowing
-                              ? SHOP_COLORS.surface
-                              : SHOP_COLORS.ink,
-                            color: isFollowing ? SHOP_COLORS.ink : SHOP_COLORS.white,
-                            fontSize: 12,
-                            fontWeight: 700,
-                            borderWidth: 0,
-                            whiteSpace: 'nowrap',
-                          }}
-                          onClick={(e: unknown) => {
-                            stopEventPropagation(e);
-                            dispatch({
-                              type: 'toggleFollowStore',
-                              storeId: store.id,
-                            });
-                          }}
-                        >
-                          {isFollowing ? 'Following' : 'Follow'}
-                        </button>
-                      </div>
-                    </div>
-                  );
-                })}
+                {trendingStores.map((store, index) => (
+                  <TrendingShopCard
+                    key={store.id}
+                    store={store}
+                    index={index}
+                    isFollowing={state.followedStoreIds.includes(store.id)}
+                    onOpenStore={() =>
+                      dispatch({
+                        type: 'pushOverlay',
+                        route: { kind: 'store', storeId: store.id },
+                      })
+                    }
+                    onToggleFollow={() =>
+                      dispatch({
+                        type: 'toggleFollowStore',
+                        storeId: store.id,
+                      })
+                    }
+                  />
+                ))}
               </div>
             </div>
           ) : null}
@@ -549,8 +587,13 @@ export function SearchScreen({
                   width: '100%',
                 }}
               >
-                {matchingProducts.map((product) => (
-                  <ProductCard key={product.id} product={product} />
+                {matchingProducts.map((product, index) => (
+                  <ProductCard
+                    key={product.id}
+                    product={product}
+                    staggerIndex={index}
+                    staggerKey={`${state.searchCategory}:${state.searchSort}`}
+                  />
                 ))}
               </div>
             ) : (

@@ -1,7 +1,15 @@
+import { useRef } from 'react';
+import type { View } from '@nativescript/core';
 import { INITIAL_OFFERS, PRODUCTS, STORES_BY_ID } from '../data/catalog';
 import { formatCompactPrice, type StoreId } from '../model/types';
 import { useShopStore } from '../state/shopStore';
 import { Icon } from '../ui/Icons';
+import {
+  playMiniSparkle,
+  playTapPop,
+  useEnterMotion,
+  usePressMotion,
+} from '../ui/motion';
 import { ProductCard } from '../ui/ProductCard';
 import { SHOP_COLORS, SHOP_SHADOWS } from '../ui/theme';
 
@@ -16,6 +24,14 @@ export function StoreScreen({
 }) {
   const { state, dispatch, totalCartCount } = useShopStore();
   const store = STORES_BY_ID[storeId];
+  const coverEnter = useEnterMotion('zoomSettle');
+  const backPress = usePressMotion(0.9);
+  const cartPress = usePressMotion(0.9);
+  const avatarEnter = useEnterMotion('popIn', undefined, 80);
+  const followPress = usePressMotion(0.94);
+  const followBtnRef = useRef<View | null>(null);
+  const offerEnter = useEnterMotion('cardRise', undefined, 110);
+  const claimBtnRef = useRef<View | null>(null);
 
   if (!store) {
     return (
@@ -71,14 +87,16 @@ export function StoreScreen({
               overflow: 'hidden',
             }}
           >
-            <img
-              src={store.coverImageUrl}
-              style={{
-                width: '100%',
-                height: coverHeight,
-                objectFit: 'cover',
-              }}
-            />
+            <div style={{ width: '100%', height: coverHeight }} onLoaded={coverEnter}>
+              <img
+                src={store.coverImageUrl}
+                style={{
+                  width: '100%',
+                  height: coverHeight,
+                  objectFit: 'cover',
+                }}
+              />
+            </div>
 
             <div
               style={{
@@ -104,6 +122,7 @@ export function StoreScreen({
                 backgroundColor: 'rgba(255, 255, 255, 0.94)',
                 boxShadow: SHOP_SHADOWS.floatingBtn,
               }}
+              onLoaded={backPress}
               onClick={() => dispatch({ type: 'popOverlay' })}
             >
               <Icon name="chevronLeft" size={20} color={SHOP_COLORS.ink} />
@@ -121,6 +140,7 @@ export function StoreScreen({
                 backgroundColor: 'rgba(255, 255, 255, 0.94)',
                 boxShadow: SHOP_SHADOWS.floatingBtn,
               }}
+              onLoaded={cartPress}
               onClick={() => dispatch({ type: 'pushOverlay', route: { kind: 'cart' } })}
             >
               <Icon name="cart" size={18} color={SHOP_COLORS.ink} />
@@ -168,6 +188,7 @@ export function StoreScreen({
                     borderColor: SHOP_COLORS.white,
                     boxShadow: SHOP_SHADOWS.card,
                   }}
+                  onLoaded={avatarEnter}
                 >
                   <span
                     style={{
@@ -195,9 +216,14 @@ export function StoreScreen({
                     fontSize: 13,
                     fontWeight: 700,
                   }}
-                  onClick={() =>
-                    dispatch({ type: 'toggleFollowStore', storeId: store.id })
-                  }
+                  onLoaded={(args) => {
+                    followBtnRef.current = args.object;
+                    followPress(args);
+                  }}
+                  onClick={() => {
+                    playTapPop(followBtnRef.current);
+                    dispatch({ type: 'toggleFollowStore', storeId: store.id });
+                  }}
                 >
                   {isFollowing ? 'Following' : 'Follow'}
                 </button>
@@ -250,6 +276,7 @@ export function StoreScreen({
                   gap: 10,
                   boxShadow: SHOP_SHADOWS.card,
                 }}
+                onLoaded={offerEnter}
               >
                 <div className="flex flex-row items-center justify-between" style={{ gap: 8 }}>
                   <div className="flex flex-row items-center" style={{ gap: 6 }}>
@@ -307,8 +334,12 @@ export function StoreScreen({
                       paddingBottom: 8,
                       gap: 6,
                     }}
+                    onLoaded={({ object }) => {
+                      claimBtnRef.current = object;
+                    }}
                     onClick={() => {
                       if (!isOfferClaimed) {
+                        playMiniSparkle(claimBtnRef.current);
                         dispatch({ type: 'claimOffer', offerId: storeOffer.id });
                       }
                     }}
@@ -350,8 +381,14 @@ export function StoreScreen({
                   columnGap: 12,
                 }}
               >
-                {storeProducts.map((product) => (
-                  <ProductCard key={product.id} product={product} compact />
+                {storeProducts.map((product, index) => (
+                  <ProductCard
+                    key={product.id}
+                    product={product}
+                    compact
+                    staggerIndex={index}
+                    staggerKey={storeId}
+                  />
                 ))}
               </div>
             </div>

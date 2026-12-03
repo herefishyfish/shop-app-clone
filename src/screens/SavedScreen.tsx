@@ -1,12 +1,25 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
+import type { View } from '@nativescript/core';
 import { PRODUCTS_BY_ID, STORES_BY_ID } from '../data/catalog';
 import type { Product, Store } from '../model/types';
 import { useShopStore } from '../state/shopStore';
 import { Icon } from '../ui/Icons';
+import { playTapPop, usePressMotion, useStaggerEnter } from '../ui/motion';
 import { ProductCard } from '../ui/ProductCard';
 import { SHOP_COLORS, SHOP_SHADOWS } from '../ui/theme';
 
 type SavedSubTab = 'products' | 'shops';
+
+function stopEventPropagation(event: unknown): void {
+  if (
+    typeof event === 'object' &&
+    event !== null &&
+    'stopPropagation' in event &&
+    typeof event.stopPropagation === 'function'
+  ) {
+    event.stopPropagation();
+  }
+}
 
 export function SavedScreen({
   topInset,
@@ -17,6 +30,7 @@ export function SavedScreen({
 }) {
   const { state, dispatch } = useShopStore();
   const [activeTab, setActiveTab] = useState<SavedSubTab>('products');
+  const tabBtnRefs = useRef<Map<SavedSubTab, View>>(new Map());
 
   const savedProducts = state.savedProductIds
     .map((id) => PRODUCTS_BY_ID[id])
@@ -81,7 +95,13 @@ export function SavedScreen({
                     fontSize: 13,
                     fontWeight: 700,
                   }}
-                  onClick={() => setActiveTab(tab.id)}
+                  onLoaded={({ object }) => {
+                    tabBtnRefs.current.set(tab.id, object);
+                  }}
+                  onClick={() => {
+                    playTapPop(tabBtnRefs.current.get(tab.id) ?? null);
+                    setActiveTab(tab.id);
+                  }}
                 >
                   {tab.label} ({tab.count})
                 </button>
@@ -106,8 +126,14 @@ export function SavedScreen({
                   columnGap: 12,
                 }}
               >
-                {savedProducts.map((product) => (
-                  <ProductCard key={product.id} product={product} compact />
+                {savedProducts.map((product, index) => (
+                  <ProductCard
+                    key={product.id}
+                    product={product}
+                    compact
+                    staggerIndex={index}
+                    staggerKey="saved-products"
+                  />
                 ))}
               </div>
             )
@@ -120,10 +146,11 @@ export function SavedScreen({
             />
           ) : (
             <div className="flex flex-col" style={{ gap: 12 }}>
-              {followedStores.map((store) => (
-                <FollowedStoreCard
+              {followedStores.map((store, index) => (
+                <SavedShopRow
                   key={store.id}
                   store={store}
+                  index={index}
                   onVisit={() =>
                     dispatch({
                       type: 'pushOverlay',
@@ -143,15 +170,21 @@ export function SavedScreen({
   );
 }
 
-function FollowedStoreCard({
+function SavedShopRow({
   store,
+  index,
   onVisit,
   onToggleFollow,
 }: {
   readonly store: Store;
+  readonly index: number;
   readonly onVisit: () => void;
   readonly onToggleFollow: () => void;
 }) {
+  const rowEnter = useStaggerEnter(index, 'cardRise', 'saved-shops', 55, 6);
+  const rowPress = usePressMotion(0.98);
+  const followBtnRef = useRef<View | null>(null);
+
   return (
     <div
       className="flex flex-row items-center justify-between"
@@ -164,11 +197,15 @@ function FollowedStoreCard({
         gap: 12,
         boxShadow: SHOP_SHADOWS.card,
       }}
+      onLoaded={(args) => {
+        rowEnter(args);
+        rowPress(args);
+      }}
+      onClick={onVisit}
     >
       <div
         className="flex flex-row items-center"
         style={{ gap: 12, flexGrow: 1, flexShrink: 1 }}
-        onClick={onVisit}
       >
         <div
           className="flex items-center justify-center"
@@ -247,7 +284,14 @@ function FollowedStoreCard({
           fontWeight: 700,
           flexShrink: 0,
         }}
-        onClick={onToggleFollow}
+        onLoaded={({ object }) => {
+          followBtnRef.current = object;
+        }}
+        onClick={(e: unknown) => {
+          stopEventPropagation(e);
+          playTapPop(followBtnRef.current);
+          onToggleFollow();
+        }}
       >
         Following
       </button>

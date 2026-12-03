@@ -11,7 +11,13 @@ import {
 } from '../model/types';
 import { useShopStore } from '../state/shopStore';
 import { Icon } from '../ui/Icons';
-import { playOrderCelebration, usePressMotion, usePulseOnChange } from '../ui/motion';
+import {
+  playOrderCelebration,
+  playTapPop,
+  usePressMotion,
+  usePulseOnChange,
+  useStaggerEnter,
+} from '../ui/motion';
 import { RouteMapSvg } from '../ui/RouteMapSvg';
 import { SHOP_COLORS, SHOP_SHADOWS } from '../ui/theme';
 
@@ -50,6 +56,136 @@ function resolveBuyAgainVariant(item: OrderLineItem): {
   };
 }
 
+function MilestoneRow({
+  index,
+  stageTitle,
+  detailLine,
+  isCompleted,
+  isLineActive,
+  isLast,
+  stepAccentColor,
+}: {
+  readonly index: number;
+  readonly stageTitle: string;
+  readonly detailLine: string;
+  readonly isCompleted: boolean;
+  readonly isLineActive: boolean;
+  readonly isLast: boolean;
+  readonly stepAccentColor: string;
+}) {
+  const rowEnter = useStaggerEnter(index, 'slideFromLeft', undefined, 50, 5);
+  const circlePulse = usePulseOnChange(isCompleted ? 1 : 0, 'badge');
+
+  return (
+    <div
+      className="flex flex-row"
+      style={{ gap: 12, alignItems: 'stretch' }}
+      onLoaded={rowEnter}
+    >
+      <div
+        className="flex flex-col items-center"
+        style={{ width: 24, flexShrink: 0 }}
+      >
+        <div
+          className="flex items-center justify-center"
+          style={{
+            width: 24,
+            height: 24,
+            borderRadius: 999,
+            backgroundColor: isCompleted ? stepAccentColor : SHOP_COLORS.white,
+            borderWidth: isCompleted ? 0 : 2,
+            borderColor: SHOP_COLORS.border,
+            flexShrink: 0,
+          }}
+          onLoaded={circlePulse}
+        >
+          {isCompleted ? (
+            <Icon name="check" size={13} color={SHOP_COLORS.white} />
+          ) : (
+            <div
+              style={{
+                width: 6,
+                height: 6,
+                borderRadius: 999,
+                backgroundColor: SHOP_COLORS.subtle,
+              }}
+            />
+          )}
+        </div>
+
+        {!isLast ? (
+          <div
+            style={{
+              width: 2,
+              flexGrow: 1,
+              minHeight: 20,
+              marginTop: 4,
+              marginBottom: 4,
+              backgroundColor: isLineActive ? stepAccentColor : SHOP_COLORS.border,
+            }}
+          />
+        ) : null}
+      </div>
+
+      <div
+        className="flex flex-col"
+        style={{
+          flexGrow: 1,
+          flexShrink: 1,
+          paddingBottom: isLast ? 0 : 16,
+          gap: 2,
+        }}
+      >
+        <span
+          style={{
+            fontSize: 14,
+            fontWeight: isCompleted ? 700 : 600,
+            color: isCompleted ? SHOP_COLORS.ink : SHOP_COLORS.muted,
+          }}
+        >
+          {stageTitle}
+        </span>
+        <span style={{ fontSize: 12, color: SHOP_COLORS.muted }}>
+          {detailLine}
+        </span>
+      </div>
+    </div>
+  );
+}
+
+function BuyAgainButton({ onBuyAgain }: { readonly onBuyAgain: () => void }) {
+  const btnPress = usePressMotion(0.94);
+  const btnRef = useRef<View | null>(null);
+
+  return (
+    <button
+      style={{
+        backgroundColor: SHOP_COLORS.surface,
+        color: SHOP_COLORS.ink,
+        borderRadius: 999,
+        borderWidth: 0,
+        paddingLeft: 12,
+        paddingRight: 12,
+        paddingTop: 8,
+        paddingBottom: 8,
+        fontSize: 12,
+        fontWeight: 700,
+        flexShrink: 0,
+      }}
+      onLoaded={(args) => {
+        btnRef.current = args.object;
+        btnPress(args);
+      }}
+      onClick={() => {
+        playTapPop(btnRef.current);
+        onBuyAgain();
+      }}
+    >
+      Buy again
+    </button>
+  );
+}
+
 export function OrderDetailScreen({
   orderId,
   topInset,
@@ -70,31 +206,53 @@ export function OrderDetailScreen({
 
   const order = state.orders.find((o) => o.id === orderId);
   const rootRef = useRef<View | null>(null);
-  const celebratedOrderIdRef = useRef<OrderId | null>(null);
+  const prevStatusRef = useRef<{
+    readonly id: OrderId;
+    readonly status: OrderMilestoneStatus;
+  } | null>(order ? { id: order.id, status: order.status } : null);
+  const celebratedKeyRef = useRef<string | null>(null);
   const celebrationCleanupRef = useRef<(() => void) | undefined>(undefined);
   const statusPulse = usePulseOnChange(order?.status ?? '', 'status', 'medium');
+  const backPress = usePressMotion(0.9);
   const simulatePress = usePressMotion(0.96);
+  const copyPress = usePressMotion(0.94);
+  const copyBtnRef = useRef<View | null>(null);
+  const visitShopPress = usePressMotion(0.94);
+  const visitShopRef = useRef<View | null>(null);
 
   const freshOrderId =
     order && order.status === 'ordered' && order.timeline[0]?.timestamp === 'Just now'
       ? order.id
       : null;
 
-  const triggerCelebration = useCallback(
-    (target: View | null) => {
-      if (!freshOrderId || !target || celebratedOrderIdRef.current === freshOrderId) {
-        return;
-      }
-      celebratedOrderIdRef.current = freshOrderId;
-      celebrationCleanupRef.current?.();
-      celebrationCleanupRef.current = playOrderCelebration(target);
-    },
-    [freshOrderId],
-  );
+  const fireCelebration = useCallback((target: View | null, key: string) => {
+    if (!target || celebratedKeyRef.current === key) {
+      return;
+    }
+    celebratedKeyRef.current = key;
+    celebrationCleanupRef.current?.();
+    celebrationCleanupRef.current = playOrderCelebration(target);
+  }, []);
 
   useEffect(() => {
-    triggerCelebration(rootRef.current);
-  }, [triggerCelebration]);
+    if (!order) {
+      prevStatusRef.current = null;
+      return;
+    }
+    const prev = prevStatusRef.current;
+    const transitionedToDelivered =
+      prev !== null &&
+      prev.id === order.id &&
+      prev.status !== 'delivered' &&
+      order.status === 'delivered';
+    prevStatusRef.current = { id: order.id, status: order.status };
+
+    if (transitionedToDelivered) {
+      fireCelebration(rootRef.current, `${order.id}:delivered`);
+    } else if (freshOrderId) {
+      fireCelebration(rootRef.current, `${freshOrderId}:ordered`);
+    }
+  }, [order, freshOrderId, fireCelebration]);
 
   useEffect(() => {
     return () => {
@@ -145,7 +303,9 @@ export function OrderDetailScreen({
       style={{ backgroundColor: SHOP_COLORS.white }}
       onLoaded={({ object }) => {
         rootRef.current = object;
-        triggerCelebration(object);
+        if (freshOrderId) {
+          fireCelebration(object, `${freshOrderId}:ordered`);
+        }
       }}
     >
       <scroll className="h-full w-full">
@@ -168,6 +328,7 @@ export function OrderDetailScreen({
                 backgroundColor: 'rgba(255, 255, 255, 0.94)',
                 boxShadow: SHOP_SHADOWS.floatingBtn,
               }}
+              onLoaded={backPress}
               onClick={() => dispatch({ type: 'popOverlay' })}
             >
               <Icon name="chevronLeft" size={20} color={SHOP_COLORS.ink} />
@@ -311,82 +472,16 @@ export function OrderDetailScreen({
                     : 'Pending';
 
                 return (
-                  <div
+                  <MilestoneRow
                     key={stage}
-                    className="flex flex-row"
-                    style={{ gap: 12, alignItems: 'stretch' }}
-                  >
-                    <div
-                      className="flex flex-col items-center"
-                      style={{ width: 24, flexShrink: 0 }}
-                    >
-                      <div
-                        className="flex items-center justify-center"
-                        style={{
-                          width: 24,
-                          height: 24,
-                          borderRadius: 999,
-                          backgroundColor: completed
-                            ? stepAccentColor
-                            : SHOP_COLORS.white,
-                          borderWidth: completed ? 0 : 2,
-                          borderColor: SHOP_COLORS.border,
-                          flexShrink: 0,
-                        }}
-                      >
-                        {completed ? (
-                          <Icon name="check" size={13} color={SHOP_COLORS.white} />
-                        ) : (
-                          <div
-                            style={{
-                              width: 6,
-                              height: 6,
-                              borderRadius: 999,
-                              backgroundColor: SHOP_COLORS.subtle,
-                            }}
-                          />
-                        )}
-                      </div>
-
-                      {!isLast ? (
-                        <div
-                          style={{
-                            width: 2,
-                            flexGrow: 1,
-                            minHeight: 20,
-                            marginTop: 4,
-                            marginBottom: 4,
-                            backgroundColor: lineActive
-                              ? stepAccentColor
-                              : SHOP_COLORS.border,
-                          }}
-                        />
-                      ) : null}
-                    </div>
-
-                    <div
-                      className="flex flex-col"
-                      style={{
-                        flexGrow: 1,
-                        flexShrink: 1,
-                        paddingBottom: isLast ? 0 : 16,
-                        gap: 2,
-                      }}
-                    >
-                      <span
-                        style={{
-                          fontSize: 14,
-                          fontWeight: completed ? 700 : 600,
-                          color: completed ? SHOP_COLORS.ink : SHOP_COLORS.muted,
-                        }}
-                      >
-                        {stageTitle}
-                      </span>
-                      <span style={{ fontSize: 12, color: SHOP_COLORS.muted }}>
-                        {detailLine}
-                      </span>
-                    </div>
-                  </div>
+                    index={idx}
+                    stageTitle={stageTitle}
+                    detailLine={detailLine}
+                    isCompleted={completed}
+                    isLineActive={lineActive}
+                    isLast={isLast}
+                    stepAccentColor={stepAccentColor}
+                  />
                 );
               })}
             </div>
@@ -430,7 +525,14 @@ export function OrderDetailScreen({
                   gap: 5,
                   flexShrink: 0,
                 }}
-                onClick={() => setCopied(true)}
+                onLoaded={(args) => {
+                  copyBtnRef.current = args.object;
+                  copyPress(args);
+                }}
+                onClick={() => {
+                  playTapPop(copyBtnRef.current);
+                  setCopied(true);
+                }}
               >
                 <Icon
                   name={copied ? 'check' : 'copy'}
@@ -516,21 +618,8 @@ export function OrderDetailScreen({
                       </div>
                     </div>
 
-                    <button
-                      style={{
-                        backgroundColor: SHOP_COLORS.surface,
-                        color: SHOP_COLORS.ink,
-                        borderRadius: 999,
-                        borderWidth: 0,
-                        paddingLeft: 12,
-                        paddingRight: 12,
-                        paddingTop: 8,
-                        paddingBottom: 8,
-                        fontSize: 12,
-                        fontWeight: 700,
-                        flexShrink: 0,
-                      }}
-                      onClick={() =>
+                    <BuyAgainButton
+                      onBuyAgain={() =>
                         dispatch({
                           type: 'addToCart',
                           productId: item.productId,
@@ -538,9 +627,7 @@ export function OrderDetailScreen({
                           size: variant.size,
                         })
                       }
-                    >
-                      Buy again
-                    </button>
+                    />
                   </div>
                 );
               })}
@@ -595,12 +682,17 @@ export function OrderDetailScreen({
                   fontSize: 14,
                   fontWeight: 700,
                 }}
-                onClick={() =>
+                onLoaded={(args) => {
+                  visitShopRef.current = args.object;
+                  visitShopPress(args);
+                }}
+                onClick={() => {
+                  playTapPop(visitShopRef.current);
                   dispatch({
                     type: 'pushOverlay',
                     route: { kind: 'store', storeId: order.storeId },
-                  })
-                }
+                  });
+                }}
               >
                 Visit {store?.name ?? 'Store'}
               </button>

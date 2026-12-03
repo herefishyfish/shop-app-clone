@@ -5,19 +5,22 @@ import {
   formatMoney,
   orderStatusLabel,
   type CategoryId,
-  type OfferId,
   type Order,
   type OrderMilestoneStatus,
   type Product,
+  type ShopCashOffer,
   type Store,
 } from '../model/types';
 import { useShopStore } from '../state/shopStore';
 import { Icon, ShopWordmark } from '../ui/Icons';
 import {
+  playMiniSparkle,
   playTapPop,
+  useAmbientPulse,
   useEnterMotion,
   usePressMotion,
   usePulseOnChange,
+  useStaggerEnter,
 } from '../ui/motion';
 import { ProductCard } from '../ui/ProductCard';
 import { RouteMapSvg } from '../ui/RouteMapSvg';
@@ -92,8 +95,10 @@ function DeliveryHeroCard({
   const store = STORES_BY_ID[order.storeId];
   const badge = statusBadgeStyle(order.status);
   const leadItem = order.items[0];
+  const isLive = order.status !== 'delivered';
   const heroEnter = useEnterMotion('heroReveal');
   const heroPress = usePressMotion(0.98);
+  const liveDotPulse = useAmbientPulse(isLive, 1.4);
 
   return (
     <div className="flex flex-col" style={{ gap: 10 }}>
@@ -160,6 +165,17 @@ function DeliveryHeroCard({
               boxShadow: SHOP_SHADOWS.floatingBtn,
             }}
           >
+            {isLive ? (
+              <div
+                style={{
+                  width: 7,
+                  height: 7,
+                  borderRadius: 999,
+                  backgroundColor: badge.fg,
+                }}
+                onLoaded={liveDotPulse}
+              />
+            ) : null}
             <Icon name="truck" size={12} color={badge.fg} />
             <span
               style={{
@@ -291,6 +307,252 @@ function DeliveryHeroCard({
   );
 }
 
+function FollowedShopBubble({
+  store,
+  index,
+  onOpenStore,
+}: {
+  readonly store: Store;
+  readonly index: number;
+  readonly onOpenStore: () => void;
+}) {
+  const bubbleEnter = useStaggerEnter(index, 'popIn', undefined, 50, 7);
+  const bubblePress = usePressMotion(0.92);
+
+  return (
+    <div
+      className="flex flex-col items-center"
+      style={{
+        width: 70,
+        flexShrink: 0,
+        gap: 8,
+      }}
+      onLoaded={(args) => {
+        bubbleEnter(args);
+        bubblePress(args);
+      }}
+      onClick={onOpenStore}
+    >
+      <div
+        className="relative flex items-center justify-center"
+        style={{
+          width: 62,
+          height: 62,
+          borderRadius: 999,
+          backgroundColor: store.avatarBgHex,
+          borderWidth: 2,
+          borderColor: SHOP_COLORS.borderLight,
+          boxShadow: SHOP_SHADOWS.card,
+        }}
+      >
+        <span
+          style={{
+            color: store.avatarTextHex,
+            fontSize: 17,
+            fontWeight: 800,
+            letterSpacing: -0.4,
+            marginBottom: store.shopCashBoostLabel ? 8 : 0,
+          }}
+        >
+          {store.initials}
+        </span>
+
+        {store.shopCashBoostLabel ? (
+          <div
+            style={{
+              position: 'absolute',
+              bottom: -7,
+              backgroundColor: SHOP_COLORS.purple,
+              borderRadius: 999,
+              paddingLeft: 6,
+              paddingRight: 6,
+              paddingTop: 2,
+              paddingBottom: 2,
+              borderWidth: 1.5,
+              borderColor: SHOP_COLORS.white,
+            }}
+          >
+            <span
+              style={{
+                color: SHOP_COLORS.white,
+                fontSize: 9,
+                fontWeight: 800,
+                whiteSpace: 'nowrap',
+              }}
+            >
+              {formatCompactBoost(store.shopCashBoostLabel)}
+            </span>
+          </div>
+        ) : store.verified ? (
+          <div
+            className="flex items-center justify-center"
+            style={{
+              position: 'absolute',
+              bottom: -1,
+              right: -1,
+              width: 20,
+              height: 20,
+              borderRadius: 999,
+              backgroundColor: SHOP_COLORS.white,
+            }}
+          >
+            <Icon name="verified" size={16} color={SHOP_COLORS.purple} />
+          </div>
+        ) : null}
+      </div>
+
+      <span
+        style={{
+          fontSize: 12,
+          fontWeight: 600,
+          color: SHOP_COLORS.ink,
+          textAlign: 'center',
+          width: 70,
+          whiteSpace: 'nowrap',
+          overflow: 'hidden',
+          textOverflow: 'ellipsis',
+        }}
+      >
+        {store.name}
+      </span>
+    </div>
+  );
+}
+
+function OfferCard({
+  offer,
+  index,
+  isClaimed,
+  onOpenStore,
+  onClaim,
+}: {
+  readonly offer: ShopCashOffer;
+  readonly index: number;
+  readonly isClaimed: boolean;
+  readonly onOpenStore: () => void;
+  readonly onClaim: () => void;
+}) {
+  const cardEnter = useStaggerEnter(index, 'slideFromRight', undefined, 70, 5);
+  const cardPress = usePressMotion(0.97);
+  const claimBtnRef = useRef<View | null>(null);
+
+  return (
+    <div
+      className="flex flex-col justify-between"
+      style={{
+        width: 268,
+        minHeight: 152,
+        flexShrink: 0,
+        borderRadius: 20,
+        padding: 16,
+        backgroundImage: `linear-gradient(135deg, ${offer.gradientStart}, ${offer.gradientEnd})`,
+        boxShadow: SHOP_SHADOWS.card,
+      }}
+      onLoaded={(args) => {
+        cardEnter(args);
+        cardPress(args);
+      }}
+      onClick={onOpenStore}
+    >
+      <div className="flex flex-col" style={{ gap: 8 }}>
+        <div className="flex flex-row items-center justify-between" style={{ gap: 8 }}>
+          <span
+            style={{
+              fontSize: 12,
+              fontWeight: 600,
+              color: 'rgba(255, 255, 255, 0.88)',
+              flexGrow: 1,
+              flexShrink: 1,
+              minWidth: 0,
+              whiteSpace: 'nowrap',
+              overflow: 'hidden',
+              textOverflow: 'ellipsis',
+            }}
+          >
+            {offer.subtitle}
+          </span>
+          <div
+            style={{
+              backgroundColor: 'rgba(255, 255, 255, 0.2)',
+              borderRadius: 999,
+              paddingLeft: 8,
+              paddingRight: 8,
+              paddingTop: 3,
+              paddingBottom: 3,
+              flexShrink: 0,
+            }}
+          >
+            <span
+              style={{
+                fontSize: 10,
+                fontWeight: 700,
+                color: SHOP_COLORS.white,
+              }}
+            >
+              {offer.expiresLabel}
+            </span>
+          </div>
+        </div>
+
+        <span
+          style={{
+            fontSize: 17,
+            fontWeight: 800,
+            color: SHOP_COLORS.white,
+            lineHeight: '22px',
+          }}
+        >
+          {offer.title}
+        </span>
+      </div>
+
+      <div className="flex flex-row items-center justify-between" style={{ marginTop: 14, gap: 8 }}>
+        <div className="flex flex-row items-center" style={{ gap: 4 }}>
+          <Icon name="sparkles" size={14} color={SHOP_COLORS.white} />
+          <span
+            style={{
+              fontSize: 12,
+              fontWeight: 700,
+              color: 'rgba(255, 255, 255, 0.94)',
+            }}
+          >
+            {`+${formatMoney(offer.bonusCents)} boost`}
+          </span>
+        </div>
+
+        <button
+          style={{
+            backgroundColor: isClaimed ? 'rgba(255, 255, 255, 0.22)' : SHOP_COLORS.white,
+            color: isClaimed ? SHOP_COLORS.white : SHOP_COLORS.ink,
+            borderRadius: 999,
+            paddingLeft: 14,
+            paddingRight: 14,
+            paddingTop: 7,
+            paddingBottom: 7,
+            fontSize: 12,
+            fontWeight: 700,
+            borderWidth: isClaimed ? 1 : 0,
+            borderColor: 'rgba(255, 255, 255, 0.45)',
+            whiteSpace: 'nowrap',
+          }}
+          onLoaded={({ object }) => {
+            claimBtnRef.current = object;
+          }}
+          onClick={(e: unknown) => {
+            stopEventPropagation(e);
+            if (!isClaimed) {
+              playMiniSparkle(claimBtnRef.current);
+              onClaim();
+            }
+          }}
+        >
+          {isClaimed ? 'Claimed' : 'Claim'}
+        </button>
+      </div>
+    </div>
+  );
+}
+
 /**
  * Primary discovery feed and active delivery overview for the Shop app.
  */
@@ -304,7 +566,8 @@ export function HomeScreen({
   const { state, dispatch } = useShopStore();
   const [selectedCategory, setSelectedCategory] = useState<CategoryId>('all');
   const cashPulse = usePulseOnChange(state.shopCashBalanceCents, 'badge', 'light');
-  const offerClaimRefs = useRef<Map<OfferId, View>>(new Map());
+  const searchPress = usePressMotion(0.97);
+  const categoryBtnRefs = useRef<Map<CategoryId, View>>(new Map());
 
   const heroOrder = selectHeroOrder(state.orders);
   const followedStores: readonly Store[] = state.followedStoreIds
@@ -386,6 +649,7 @@ export function HomeScreen({
                 height: 46,
                 gap: 10,
               }}
+              onLoaded={searchPress}
               onClick={() => dispatch({ type: 'selectTab', tab: 'search' })}
             >
               <Icon name="search" size={18} color={SHOP_COLORS.muted} />
@@ -454,105 +718,18 @@ export function HomeScreen({
                   width: '100%',
                 }}
               >
-                {followedStores.map((store) => (
-                  <div
+                {followedStores.map((store, index) => (
+                  <FollowedShopBubble
                     key={store.id}
-                    className="flex flex-col items-center"
-                    style={{
-                      width: 70,
-                      flexShrink: 0,
-                      gap: 8,
-                    }}
-                    onClick={() =>
+                    store={store}
+                    index={index}
+                    onOpenStore={() =>
                       dispatch({
                         type: 'pushOverlay',
                         route: { kind: 'store', storeId: store.id },
                       })
                     }
-                  >
-                    <div
-                      className="relative flex items-center justify-center"
-                      style={{
-                        width: 62,
-                        height: 62,
-                        borderRadius: 999,
-                        backgroundColor: store.avatarBgHex,
-                        borderWidth: 2,
-                        borderColor: SHOP_COLORS.borderLight,
-                        boxShadow: SHOP_SHADOWS.card,
-                      }}
-                    >
-                      <span
-                        style={{
-                          color: store.avatarTextHex,
-                          fontSize: 17,
-                          fontWeight: 800,
-                          letterSpacing: -0.4,
-                          marginBottom: store.shopCashBoostLabel ? 8 : 0,
-                        }}
-                      >
-                        {store.initials}
-                      </span>
-
-                      {store.shopCashBoostLabel ? (
-                        <div
-                          style={{
-                            position: 'absolute',
-                            bottom: -7,
-                            backgroundColor: SHOP_COLORS.purple,
-                            borderRadius: 999,
-                            paddingLeft: 6,
-                            paddingRight: 6,
-                            paddingTop: 2,
-                            paddingBottom: 2,
-                            borderWidth: 1.5,
-                            borderColor: SHOP_COLORS.white,
-                          }}
-                        >
-                          <span
-                            style={{
-                              color: SHOP_COLORS.white,
-                              fontSize: 9,
-                              fontWeight: 800,
-                              whiteSpace: 'nowrap',
-                            }}
-                          >
-                            {formatCompactBoost(store.shopCashBoostLabel)}
-                          </span>
-                        </div>
-                      ) : store.verified ? (
-                        <div
-                          className="flex items-center justify-center"
-                          style={{
-                            position: 'absolute',
-                            bottom: -1,
-                            right: -1,
-                            width: 20,
-                            height: 20,
-                            borderRadius: 999,
-                            backgroundColor: SHOP_COLORS.white,
-                          }}
-                        >
-                          <Icon name="verified" size={16} color={SHOP_COLORS.purple} />
-                        </div>
-                      ) : null}
-                    </div>
-
-                    <span
-                      style={{
-                        fontSize: 12,
-                        fontWeight: 600,
-                        color: SHOP_COLORS.ink,
-                        textAlign: 'center',
-                        width: 70,
-                        whiteSpace: 'nowrap',
-                        overflow: 'hidden',
-                        textOverflow: 'ellipsis',
-                      }}
-                    >
-                      {store.name}
-                    </span>
-                  </div>
+                  />
                 ))}
               </div>
             ) : (
@@ -610,134 +787,21 @@ export function HomeScreen({
                 width: '100%',
               }}
             >
-              {INITIAL_OFFERS.map((offer) => {
-                const isClaimed = state.claimedOfferIds.includes(offer.id);
-                return (
-                  <div
-                    key={offer.id}
-                    className="flex flex-col justify-between"
-                    style={{
-                      width: 268,
-                      minHeight: 152,
-                      flexShrink: 0,
-                      borderRadius: 20,
-                      padding: 16,
-                      backgroundImage: `linear-gradient(135deg, ${offer.gradientStart}, ${offer.gradientEnd})`,
-                      boxShadow: SHOP_SHADOWS.card,
-                    }}
-                    onClick={() =>
-                      dispatch({
-                        type: 'pushOverlay',
-                        route: { kind: 'store', storeId: offer.storeId },
-                      })
-                    }
-                  >
-                    <div className="flex flex-col" style={{ gap: 8 }}>
-                      <div
-                        className="flex flex-row items-center justify-between"
-                        style={{ gap: 8 }}
-                      >
-                        <span
-                          style={{
-                            fontSize: 12,
-                            fontWeight: 600,
-                            color: 'rgba(255, 255, 255, 0.88)',
-                            flexGrow: 1,
-                            flexShrink: 1,
-                            minWidth: 0,
-                            whiteSpace: 'nowrap',
-                            overflow: 'hidden',
-                            textOverflow: 'ellipsis',
-                          }}
-                        >
-                          {offer.subtitle}
-                        </span>
-                        <div
-                          style={{
-                            backgroundColor: 'rgba(255, 255, 255, 0.2)',
-                            borderRadius: 999,
-                            paddingLeft: 8,
-                            paddingRight: 8,
-                            paddingTop: 3,
-                            paddingBottom: 3,
-                            flexShrink: 0,
-                          }}
-                        >
-                          <span
-                            style={{
-                              fontSize: 10,
-                              fontWeight: 700,
-                              color: SHOP_COLORS.white,
-                            }}
-                          >
-                            {offer.expiresLabel}
-                          </span>
-                        </div>
-                      </div>
-
-                      <span
-                        style={{
-                          fontSize: 17,
-                          fontWeight: 800,
-                          color: SHOP_COLORS.white,
-                          lineHeight: '22px',
-                        }}
-                      >
-                        {offer.title}
-                      </span>
-                    </div>
-
-                    <div
-                      className="flex flex-row items-center justify-between"
-                      style={{ marginTop: 14, gap: 8 }}
-                    >
-                      <div className="flex flex-row items-center" style={{ gap: 4 }}>
-                        <Icon name="sparkles" size={14} color={SHOP_COLORS.white} />
-                        <span
-                          style={{
-                            fontSize: 12,
-                            fontWeight: 700,
-                            color: 'rgba(255, 255, 255, 0.94)',
-                          }}
-                        >
-                          {`+${formatMoney(offer.bonusCents)} boost`}
-                        </span>
-                      </div>
-
-                      <button
-                        style={{
-                          backgroundColor: isClaimed
-                            ? 'rgba(255, 255, 255, 0.22)'
-                            : SHOP_COLORS.white,
-                          color: isClaimed ? SHOP_COLORS.white : SHOP_COLORS.ink,
-                          borderRadius: 999,
-                          paddingLeft: 14,
-                          paddingRight: 14,
-                          paddingTop: 7,
-                          paddingBottom: 7,
-                          fontSize: 12,
-                          fontWeight: 700,
-                          borderWidth: isClaimed ? 1 : 0,
-                          borderColor: 'rgba(255, 255, 255, 0.45)',
-                          whiteSpace: 'nowrap',
-                        }}
-                        onLoaded={({ object }) => {
-                          offerClaimRefs.current.set(offer.id, object);
-                        }}
-                        onClick={(e: unknown) => {
-                          stopEventPropagation(e);
-                          if (!isClaimed) {
-                            playTapPop(offerClaimRefs.current.get(offer.id) ?? null, 'medium');
-                            dispatch({ type: 'claimOffer', offerId: offer.id });
-                          }
-                        }}
-                      >
-                        {isClaimed ? 'Claimed' : 'Claim'}
-                      </button>
-                    </div>
-                  </div>
-                );
-              })}
+              {INITIAL_OFFERS.map((offer, index) => (
+                <OfferCard
+                  key={offer.id}
+                  offer={offer}
+                  index={index}
+                  isClaimed={state.claimedOfferIds.includes(offer.id)}
+                  onOpenStore={() =>
+                    dispatch({
+                      type: 'pushOverlay',
+                      route: { kind: 'store', storeId: offer.storeId },
+                    })
+                  }
+                  onClaim={() => dispatch({ type: 'claimOffer', offerId: offer.id })}
+                />
+              ))}
             </div>
           </div>
 
@@ -771,7 +835,13 @@ export function HomeScreen({
                       borderWidth: 0,
                       whiteSpace: 'nowrap',
                     }}
-                    onClick={() => setSelectedCategory(category.id)}
+                    onLoaded={({ object }) => {
+                      categoryBtnRefs.current.set(category.id, object);
+                    }}
+                    onClick={() => {
+                      playTapPop(categoryBtnRefs.current.get(category.id) ?? null);
+                      setSelectedCategory(category.id);
+                    }}
                   >
                     {category.label}
                   </button>
@@ -814,8 +884,13 @@ export function HomeScreen({
                 width: '100%',
               }}
             >
-              {visibleProducts.map((product) => (
-                <ProductCard key={product.id} product={product} />
+              {visibleProducts.map((product, index) => (
+                <ProductCard
+                  key={product.id}
+                  product={product}
+                  staggerIndex={index}
+                  staggerKey={selectedCategory}
+                />
               ))}
             </div>
           </div>

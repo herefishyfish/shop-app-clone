@@ -1,3 +1,5 @@
+import { useRef } from 'react';
+import type { View } from '@nativescript/core';
 import { STORES_BY_ID } from '../data/catalog';
 import {
   formatMoney,
@@ -8,6 +10,13 @@ import {
 } from '../model/types';
 import { useShopStore } from '../state/shopStore';
 import { Icon } from '../ui/Icons';
+import {
+  playTapPop,
+  useAmbientPulse,
+  useEnterMotion,
+  usePressMotion,
+  useStaggerEnter,
+} from '../ui/motion';
 import { RouteMapSvg } from '../ui/RouteMapSvg';
 import { SHOP_COLORS, SHOP_SHADOWS } from '../ui/theme';
 
@@ -53,6 +62,7 @@ export function OrdersScreen({
   readonly bottomInset: number;
 }) {
   const { state, dispatch, activeOrdersCount } = useShopStore();
+  const filterBtnRefs = useRef<Map<OrdersFilter, View>>(new Map());
   const filteredOrders = filterOrders(state.orders, state.ordersFilter);
   const featuredActiveOrder =
     state.ordersFilter === 'delivered'
@@ -148,7 +158,13 @@ export function OrdersScreen({
                     fontSize: 13,
                     fontWeight: 700,
                   }}
-                  onClick={() => dispatch({ type: 'setOrdersFilter', filter: option.id })}
+                  onLoaded={({ object }) => {
+                    filterBtnRefs.current.set(option.id, object);
+                  }}
+                  onClick={() => {
+                    playTapPop(filterBtnRefs.current.get(option.id) ?? null);
+                    dispatch({ type: 'setOrdersFilter', filter: option.id });
+                  }}
                 >
                   {option.label}
                 </button>
@@ -175,10 +191,12 @@ export function OrdersScreen({
             />
           ) : (
             <div className="flex flex-col" style={{ gap: 12 }}>
-              {filteredOrders.map((order) => (
-                <OrderRowCard
+              {filteredOrders.map((order, index) => (
+                <OrderListCard
                   key={order.id}
                   order={order}
+                  index={index}
+                  filterKey={state.ordersFilter}
                   onPress={() =>
                     dispatch({
                       type: 'pushOverlay',
@@ -204,6 +222,9 @@ function FeaturedShipmentCard({
 }) {
   const store = STORES_BY_ID[order.storeId];
   const tone = ORDER_STATUS_TONES[order.status];
+  const cardEnter = useEnterMotion('heroReveal');
+  const cardPress = usePressMotion(0.98);
+  const liveDotPulse = useAmbientPulse(true, 1.4);
 
   return (
     <div
@@ -215,6 +236,10 @@ function FeaturedShipmentCard({
         borderColor: SHOP_COLORS.border,
         overflow: 'hidden',
         boxShadow: SHOP_SHADOWS.card,
+      }}
+      onLoaded={(args) => {
+        cardEnter(args);
+        cardPress(args);
       }}
       onClick={onPress}
     >
@@ -244,6 +269,7 @@ function FeaturedShipmentCard({
               borderRadius: 999,
               backgroundColor: tone.fg,
             }}
+            onLoaded={liveDotPulse}
           />
           <span style={{ fontSize: 11, fontWeight: 700, color: tone.fg }}>
             {orderStatusLabel(order.status)}
@@ -313,17 +339,23 @@ function FeaturedShipmentCard({
   );
 }
 
-function OrderRowCard({
+function OrderListCard({
   order,
+  index,
+  filterKey,
   onPress,
 }: {
   readonly order: Order;
+  readonly index: number;
+  readonly filterKey: OrdersFilter;
   readonly onPress: () => void;
 }) {
   const store = STORES_BY_ID[order.storeId];
   const tone = ORDER_STATUS_TONES[order.status];
   const leadItem = order.items[0];
   const extraCount = order.items.length - 1;
+  const cardEnter = useStaggerEnter(index, 'cardRise', filterKey, 55, 6);
+  const cardPress = usePressMotion(0.98);
 
   return (
     <div
@@ -336,6 +368,10 @@ function OrderRowCard({
         padding: 14,
         gap: 12,
         boxShadow: SHOP_SHADOWS.card,
+      }}
+      onLoaded={(args) => {
+        cardEnter(args);
+        cardPress(args);
       }}
       onClick={onPress}
     >
