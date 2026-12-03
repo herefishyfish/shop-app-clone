@@ -4,7 +4,7 @@ import { STORES_BY_ID } from '../data/catalog';
 import { formatCompactPrice, type Product } from '../model/types';
 import { useShopStore } from '../state/shopStore';
 import { Icon } from './Icons';
-import { playHeartPop, usePressMotion } from './motion';
+import { playHeartPop, usePressMotion, useStaggerEnter } from './motion';
 import { SHOP_COLORS, SHOP_SHADOWS } from './theme';
 
 function stopEventPropagation(event: unknown): void {
@@ -21,15 +21,20 @@ function stopEventPropagation(event: unknown): void {
 export function ProductCard({
   product,
   compact = false,
+  staggerIndex,
+  staggerKey,
 }: {
   readonly product: Product;
   readonly compact?: boolean;
+  readonly staggerIndex?: number;
+  readonly staggerKey?: string;
 }) {
   const { state, dispatch } = useShopStore();
   const isSaved = state.savedProductIds.includes(product.id);
   const store = STORES_BY_ID[product.storeId];
   const imgHeight = compact ? 156 : 182;
   const cardPress = usePressMotion(0.97);
+  const cardEnter = useStaggerEnter(staggerIndex ?? 0, 'cardRise', staggerKey, 42, 7);
   const heartRef = useRef<View | null>(null);
 
   return (
@@ -44,7 +49,12 @@ export function ProductCard({
         borderColor: SHOP_COLORS.borderLight,
         boxShadow: SHOP_SHADOWS.card,
       }}
-      onLoaded={cardPress}
+      onLoaded={(args) => {
+        cardPress(args);
+        if (staggerIndex !== undefined) {
+          cardEnter(args);
+        }
+      }}
       onClick={() => dispatch({ type: 'pushOverlay', route: { kind: 'product', productId: product.id } })}
     >
       <div
