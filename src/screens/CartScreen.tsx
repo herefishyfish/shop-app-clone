@@ -1,7 +1,15 @@
+import { useRef } from 'react';
+import type { View } from '@nativescript/core';
 import { PRODUCTS_BY_ID, STORES_BY_ID } from '../data/catalog';
 import { formatMoney, type CartItem, type Product, type Store, type StoreId } from '../model/types';
-import { useShopStore } from '../state/shopStore';
+import { useShopStore, type ShopAction } from '../state/shopStore';
 import { Icon, ShopPayBadge } from '../ui/Icons';
+import {
+  playDismissSlideOut,
+  usePressMotion,
+  usePulseOnChange,
+  useStaggerEnter,
+} from '../ui/motion';
 import { SHOP_COLORS, SHOP_SHADOWS } from '../ui/theme';
 
 interface ResolvedCartLine {
@@ -70,6 +78,330 @@ function groupCartByStore(cartItems: readonly CartItem[]): readonly StoreCartGro
   return groups;
 }
 
+function CartLineRow({
+  item,
+  product,
+}: {
+  readonly item: CartItem;
+  readonly product: Product;
+}) {
+  const { dispatch } = useShopStore();
+  const rowRef = useRef<View | null>(null);
+  const removingRef = useRef(false);
+  const qtyPulse = usePulseOnChange(item.quantity, 'badge', 'light');
+  const trashPress = usePressMotion(0.88);
+  const minusPress = usePressMotion(0.88);
+  const plusPress = usePressMotion(0.88);
+
+  const dismissWithAction = (action: ShopAction) => {
+    if (removingRef.current) return;
+    removingRef.current = true;
+    playDismissSlideOut(rowRef.current, () => dispatch(action));
+  };
+
+  return (
+    <div
+      className="flex flex-row items-start"
+      style={{ gap: 12 }}
+      onLoaded={({ object }) => {
+        rowRef.current = object;
+      }}
+    >
+      <div
+        style={{
+          width: 72,
+          height: 72,
+          borderRadius: 14,
+          backgroundColor: product.backdropHex,
+          overflow: 'hidden',
+          flexShrink: 0,
+        }}
+        onClick={() =>
+          dispatch({
+            type: 'pushOverlay',
+            route: { kind: 'product', productId: product.id },
+          })
+        }
+      >
+        <img
+          src={product.imageUrl}
+          style={{ width: 72, height: 72, objectFit: 'cover' }}
+        />
+      </div>
+
+      <div
+        className="flex flex-col"
+        style={{ flexGrow: 1, flexShrink: 1, gap: 6 }}
+      >
+        <div
+          className="flex flex-row items-start justify-between"
+          style={{ gap: 8 }}
+        >
+          <div
+            className="flex flex-col"
+            style={{ flexGrow: 1, flexShrink: 1, gap: 2 }}
+            onClick={() =>
+              dispatch({
+                type: 'pushOverlay',
+                route: { kind: 'product', productId: product.id },
+              })
+            }
+          >
+            <span
+              style={{
+                fontSize: 14,
+                fontWeight: 700,
+                color: SHOP_COLORS.ink,
+                lineHeight: '19px',
+              }}
+            >
+              {product.title}
+            </span>
+            <span style={{ fontSize: 12, color: SHOP_COLORS.muted }}>
+              {`${item.colorName} · ${item.size}`}
+            </span>
+          </div>
+
+          <div
+            className="flex items-center justify-center"
+            style={{
+              width: 30,
+              height: 30,
+              borderRadius: 999,
+              backgroundColor: SHOP_COLORS.surface,
+              flexShrink: 0,
+            }}
+            onLoaded={trashPress}
+            onClick={() => dismissWithAction({ type: 'removeCartItem', key: item.key })}
+          >
+            <Icon name="trash" size={15} color={SHOP_COLORS.muted} />
+          </div>
+        </div>
+
+        <div
+          className="flex flex-row items-center justify-between"
+          style={{ marginTop: 2 }}
+        >
+          <span style={{ fontSize: 15, fontWeight: 800, color: SHOP_COLORS.ink }}>
+            {formatMoney(product.priceCents)}
+          </span>
+
+          <div
+            className="flex flex-row items-center"
+            style={{
+              height: 32,
+              borderRadius: 999,
+              backgroundColor: SHOP_COLORS.surface,
+              borderWidth: 1,
+              borderColor: SHOP_COLORS.border,
+            }}
+          >
+            <div
+              className="flex items-center justify-center"
+              style={{ width: 32, height: 32 }}
+              onLoaded={minusPress}
+              onClick={() => {
+                if (removingRef.current) return;
+                if (item.quantity <= 1) {
+                  dismissWithAction({ type: 'updateCartQty', key: item.key, delta: -1 });
+                } else {
+                  dispatch({ type: 'updateCartQty', key: item.key, delta: -1 });
+                }
+              }}
+            >
+              <Icon name="minus" size={14} color={SHOP_COLORS.ink} />
+            </div>
+
+            <div
+              className="flex items-center justify-center"
+              style={{ minWidth: 24 }}
+              onLoaded={qtyPulse}
+            >
+              <span
+                style={{
+                  fontSize: 13,
+                  fontWeight: 700,
+                  color: SHOP_COLORS.ink,
+                }}
+              >
+                {item.quantity}
+              </span>
+            </div>
+
+            <div
+              className="flex items-center justify-center"
+              style={{ width: 32, height: 32 }}
+              onLoaded={plusPress}
+              onClick={() => {
+                if (removingRef.current) return;
+                dispatch({ type: 'updateCartQty', key: item.key, delta: 1 });
+              }}
+            >
+              <Icon name="plus" size={14} color={SHOP_COLORS.ink} />
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function MerchantCartCard({
+  group,
+  index,
+}: {
+  readonly group: StoreCartGroup;
+  readonly index: number;
+}) {
+  const { dispatch } = useShopStore();
+  const cardEnter = useStaggerEnter(index, 'cardRise', undefined, 65, 5);
+  const checkoutPress = usePressMotion(0.97);
+
+  return (
+    <div
+      className="flex flex-col"
+      style={{
+        backgroundColor: SHOP_COLORS.white,
+        borderRadius: 20,
+        padding: 16,
+        borderWidth: 1,
+        borderColor: SHOP_COLORS.borderLight,
+        boxShadow: SHOP_SHADOWS.card,
+        gap: 14,
+      }}
+      onLoaded={cardEnter}
+    >
+      <div
+        className="flex flex-row items-center justify-between"
+        onClick={() =>
+          dispatch({
+            type: 'pushOverlay',
+            route: { kind: 'store', storeId: group.storeId },
+          })
+        }
+      >
+        <div className="flex flex-row items-center" style={{ gap: 10 }}>
+          <div
+            className="flex items-center justify-center"
+            style={{
+              width: 36,
+              height: 36,
+              borderRadius: 999,
+              backgroundColor: group.store?.avatarBgHex ?? SHOP_COLORS.ink,
+              flexShrink: 0,
+            }}
+          >
+            <span
+              style={{
+                color: group.store?.avatarTextHex ?? SHOP_COLORS.white,
+                fontSize: 12,
+                fontWeight: 800,
+              }}
+            >
+              {group.store?.initials ?? 'SH'}
+            </span>
+          </div>
+
+          <div className="flex flex-col" style={{ gap: 2 }}>
+            <div className="flex flex-row items-center" style={{ gap: 5 }}>
+              <span style={{ fontSize: 16, fontWeight: 700, color: SHOP_COLORS.ink }}>
+                {group.store?.name ?? 'Shop Merchant'}
+              </span>
+              {group.store?.verified ? (
+                <Icon name="verified" size={14} color={SHOP_COLORS.purple} />
+              ) : null}
+            </div>
+
+            <div className="flex flex-row items-center" style={{ gap: 4 }}>
+              <Icon
+                name="truck"
+                size={12}
+                color={group.allFreeShipping ? SHOP_COLORS.green : SHOP_COLORS.muted}
+              />
+              <span
+                style={{
+                  fontSize: 12,
+                  fontWeight: 600,
+                  color: group.allFreeShipping ? SHOP_COLORS.green : SHOP_COLORS.muted,
+                }}
+              >
+                {group.allFreeShipping
+                  ? 'Free shipping included'
+                  : 'Shipping calculated at checkout'}
+              </span>
+            </div>
+          </div>
+        </div>
+
+        <Icon name="chevronRight" size={18} color={SHOP_COLORS.subtle} />
+      </div>
+
+      <div style={{ height: 1, backgroundColor: SHOP_COLORS.borderLight }} />
+
+      <div className="flex flex-col" style={{ gap: 14 }}>
+        {group.lines.map(({ item, product }) => (
+          <CartLineRow key={item.key} item={item} product={product} />
+        ))}
+      </div>
+
+      <div style={{ height: 1, backgroundColor: SHOP_COLORS.borderLight }} />
+
+      <div className="flex flex-col" style={{ gap: 8 }}>
+        <div className="flex flex-row items-center justify-between">
+          <span style={{ fontSize: 14, color: SHOP_COLORS.inkSecondary }}>
+            {`Subtotal (${group.totalUnits} ${group.totalUnits === 1 ? 'item' : 'items'})`}
+          </span>
+          <span style={{ fontSize: 16, fontWeight: 800, color: SHOP_COLORS.ink }}>
+            {formatMoney(group.subtotalCents)}
+          </span>
+        </div>
+
+        {group.earnedCents > 0 ? (
+          <div
+            className="flex flex-row items-center"
+            style={{
+              backgroundColor: SHOP_COLORS.purpleTint,
+              borderRadius: 10,
+              paddingLeft: 10,
+              paddingRight: 10,
+              paddingTop: 6,
+              paddingBottom: 6,
+              gap: 6,
+            }}
+          >
+            <Icon name="sparkles" size={14} color={SHOP_COLORS.purple} />
+            <span style={{ fontSize: 12, fontWeight: 700, color: SHOP_COLORS.purple }}>
+              {`Earn ${formatMoney(group.earnedCents)} in Shop Cash`}
+            </span>
+          </div>
+        ) : null}
+      </div>
+
+      <div
+        className="flex flex-row items-center justify-center"
+        style={{
+          height: 50,
+          borderRadius: 999,
+          backgroundColor: SHOP_COLORS.purple,
+          gap: 6,
+        }}
+        onLoaded={checkoutPress}
+        onClick={() =>
+          dispatch({
+            type: 'pushOverlay',
+            route: { kind: 'shopPay', storeId: group.storeId },
+          })
+        }
+      >
+        <span style={{ fontSize: 15, fontWeight: 700, color: SHOP_COLORS.white }}>
+          Check out with
+        </span>
+        <ShopPayBadge compact={true} />
+      </div>
+    </div>
+  );
+}
+
 export function CartScreen({
   topInset,
   bottomInset,
@@ -79,6 +411,8 @@ export function CartScreen({
 }) {
   const { state, dispatch, totalCartCount } = useShopStore();
   const groups = groupCartByStore(state.cartItems);
+  const backPress = usePressMotion(0.92);
+  const shopCashPress = usePressMotion(0.92);
 
   return (
     <div
@@ -107,6 +441,7 @@ export function CartScreen({
               borderRadius: 999,
               backgroundColor: SHOP_COLORS.surface,
             }}
+            onLoaded={backPress}
             onClick={() => dispatch({ type: 'popOverlay' })}
           >
             <Icon name="chevronLeft" size={20} color={SHOP_COLORS.ink} />
@@ -153,6 +488,7 @@ export function CartScreen({
             paddingBottom: 6,
             gap: 5,
           }}
+          onLoaded={shopCashPress}
           onClick={() => dispatch({ type: 'pushOverlay', route: { kind: 'shopCash' } })}
         >
           <Icon name="sparkles" size={14} color={SHOP_COLORS.purple} />
@@ -228,277 +564,8 @@ export function CartScreen({
               paddingBottom: Math.max(24, bottomInset + 24),
             }}
           >
-            {groups.map((group) => (
-              <div
-                key={group.storeId}
-                className="flex flex-col"
-                style={{
-                  backgroundColor: SHOP_COLORS.white,
-                  borderRadius: 20,
-                  padding: 16,
-                  borderWidth: 1,
-                  borderColor: SHOP_COLORS.borderLight,
-                  boxShadow: SHOP_SHADOWS.card,
-                  gap: 14,
-                }}
-              >
-                <div
-                  className="flex flex-row items-center justify-between"
-                  onClick={() =>
-                    dispatch({
-                      type: 'pushOverlay',
-                      route: { kind: 'store', storeId: group.storeId },
-                    })
-                  }
-                >
-                  <div className="flex flex-row items-center" style={{ gap: 10 }}>
-                    <div
-                      className="flex items-center justify-center"
-                      style={{
-                        width: 36,
-                        height: 36,
-                        borderRadius: 999,
-                        backgroundColor: group.store?.avatarBgHex ?? SHOP_COLORS.ink,
-                        flexShrink: 0,
-                      }}
-                    >
-                      <span
-                        style={{
-                          color: group.store?.avatarTextHex ?? SHOP_COLORS.white,
-                          fontSize: 12,
-                          fontWeight: 800,
-                        }}
-                      >
-                        {group.store?.initials ?? 'SH'}
-                      </span>
-                    </div>
-
-                    <div className="flex flex-col" style={{ gap: 2 }}>
-                      <div className="flex flex-row items-center" style={{ gap: 5 }}>
-                        <span style={{ fontSize: 16, fontWeight: 700, color: SHOP_COLORS.ink }}>
-                          {group.store?.name ?? 'Shop Merchant'}
-                        </span>
-                        {group.store?.verified ? (
-                          <Icon name="verified" size={14} color={SHOP_COLORS.purple} />
-                        ) : null}
-                      </div>
-
-                      <div className="flex flex-row items-center" style={{ gap: 4 }}>
-                        <Icon
-                          name="truck"
-                          size={12}
-                          color={group.allFreeShipping ? SHOP_COLORS.green : SHOP_COLORS.muted}
-                        />
-                        <span
-                          style={{
-                            fontSize: 12,
-                            fontWeight: 600,
-                            color: group.allFreeShipping ? SHOP_COLORS.green : SHOP_COLORS.muted,
-                          }}
-                        >
-                          {group.allFreeShipping
-                            ? 'Free shipping included'
-                            : 'Shipping calculated at checkout'}
-                        </span>
-                      </div>
-                    </div>
-                  </div>
-
-                  <Icon name="chevronRight" size={18} color={SHOP_COLORS.subtle} />
-                </div>
-
-                <div style={{ height: 1, backgroundColor: SHOP_COLORS.borderLight }} />
-
-                <div className="flex flex-col" style={{ gap: 14 }}>
-                  {group.lines.map(({ item, product }) => (
-                    <div
-                      key={item.key}
-                      className="flex flex-row items-start"
-                      style={{ gap: 12 }}
-                    >
-                      <div
-                        style={{
-                          width: 72,
-                          height: 72,
-                          borderRadius: 14,
-                          backgroundColor: product.backdropHex,
-                          overflow: 'hidden',
-                          flexShrink: 0,
-                        }}
-                        onClick={() =>
-                          dispatch({
-                            type: 'pushOverlay',
-                            route: { kind: 'product', productId: product.id },
-                          })
-                        }
-                      >
-                        <img
-                          src={product.imageUrl}
-                          style={{ width: 72, height: 72, objectFit: 'cover' }}
-                        />
-                      </div>
-
-                      <div
-                        className="flex flex-col"
-                        style={{ flexGrow: 1, flexShrink: 1, gap: 6 }}
-                      >
-                        <div
-                          className="flex flex-row items-start justify-between"
-                          style={{ gap: 8 }}
-                        >
-                          <div
-                            className="flex flex-col"
-                            style={{ flexGrow: 1, flexShrink: 1, gap: 2 }}
-                            onClick={() =>
-                              dispatch({
-                                type: 'pushOverlay',
-                                route: { kind: 'product', productId: product.id },
-                              })
-                            }
-                          >
-                            <span
-                              style={{
-                                fontSize: 14,
-                                fontWeight: 700,
-                                color: SHOP_COLORS.ink,
-                                lineHeight: '19px',
-                              }}
-                            >
-                              {product.title}
-                            </span>
-                            <span style={{ fontSize: 12, color: SHOP_COLORS.muted }}>
-                              {`${item.colorName} · ${item.size}`}
-                            </span>
-                          </div>
-
-                          <div
-                            className="flex items-center justify-center"
-                            style={{
-                              width: 30,
-                              height: 30,
-                              borderRadius: 999,
-                              backgroundColor: SHOP_COLORS.surface,
-                              flexShrink: 0,
-                            }}
-                            onClick={() => dispatch({ type: 'removeCartItem', key: item.key })}
-                          >
-                            <Icon name="trash" size={15} color={SHOP_COLORS.muted} />
-                          </div>
-                        </div>
-
-                        <div
-                          className="flex flex-row items-center justify-between"
-                          style={{ marginTop: 2 }}
-                        >
-                          <span style={{ fontSize: 15, fontWeight: 800, color: SHOP_COLORS.ink }}>
-                            {formatMoney(product.priceCents)}
-                          </span>
-
-                          <div
-                            className="flex flex-row items-center"
-                            style={{
-                              height: 32,
-                              borderRadius: 999,
-                              backgroundColor: SHOP_COLORS.surface,
-                              borderWidth: 1,
-                              borderColor: SHOP_COLORS.border,
-                            }}
-                          >
-                            <div
-                              className="flex items-center justify-center"
-                              style={{ width: 32, height: 32 }}
-                              onClick={() =>
-                                dispatch({ type: 'updateCartQty', key: item.key, delta: -1 })
-                              }
-                            >
-                              <Icon name="minus" size={14} color={SHOP_COLORS.ink} />
-                            </div>
-
-                            <div
-                              className="flex items-center justify-center"
-                              style={{ minWidth: 24 }}
-                            >
-                              <span
-                                style={{
-                                  fontSize: 13,
-                                  fontWeight: 700,
-                                  color: SHOP_COLORS.ink,
-                                }}
-                              >
-                                {item.quantity}
-                              </span>
-                            </div>
-
-                            <div
-                              className="flex items-center justify-center"
-                              style={{ width: 32, height: 32 }}
-                              onClick={() =>
-                                dispatch({ type: 'updateCartQty', key: item.key, delta: 1 })
-                              }
-                            >
-                              <Icon name="plus" size={14} color={SHOP_COLORS.ink} />
-                            </div>
-                          </div>
-                        </div>
-                      </div>
-                    </div>
-                  ))}
-                </div>
-
-                <div style={{ height: 1, backgroundColor: SHOP_COLORS.borderLight }} />
-
-                <div className="flex flex-col" style={{ gap: 8 }}>
-                  <div className="flex flex-row items-center justify-between">
-                    <span style={{ fontSize: 14, color: SHOP_COLORS.inkSecondary }}>
-                      {`Subtotal (${group.totalUnits} ${group.totalUnits === 1 ? 'item' : 'items'})`}
-                    </span>
-                    <span style={{ fontSize: 16, fontWeight: 800, color: SHOP_COLORS.ink }}>
-                      {formatMoney(group.subtotalCents)}
-                    </span>
-                  </div>
-
-                  {group.earnedCents > 0 ? (
-                    <div
-                      className="flex flex-row items-center"
-                      style={{
-                        backgroundColor: SHOP_COLORS.purpleTint,
-                        borderRadius: 10,
-                        paddingLeft: 10,
-                        paddingRight: 10,
-                        paddingTop: 6,
-                        paddingBottom: 6,
-                        gap: 6,
-                      }}
-                    >
-                      <Icon name="sparkles" size={14} color={SHOP_COLORS.purple} />
-                      <span style={{ fontSize: 12, fontWeight: 700, color: SHOP_COLORS.purple }}>
-                        {`Earn ${formatMoney(group.earnedCents)} in Shop Cash`}
-                      </span>
-                    </div>
-                  ) : null}
-                </div>
-
-                <div
-                  className="flex flex-row items-center justify-center"
-                  style={{
-                    height: 50,
-                    borderRadius: 999,
-                    backgroundColor: SHOP_COLORS.purple,
-                    gap: 6,
-                  }}
-                  onClick={() =>
-                    dispatch({
-                      type: 'pushOverlay',
-                      route: { kind: 'shopPay', storeId: group.storeId },
-                    })
-                  }
-                >
-                  <span style={{ fontSize: 15, fontWeight: 700, color: SHOP_COLORS.white }}>
-                    Check out with
-                  </span>
-                  <ShopPayBadge compact={true} />
-                </div>
-              </div>
+            {groups.map((group, index) => (
+              <MerchantCartCard key={group.storeId} group={group} index={index} />
             ))}
           </div>
         </scroll>
