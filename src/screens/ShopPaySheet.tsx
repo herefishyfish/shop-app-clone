@@ -9,6 +9,7 @@ import {
 } from '../model/types';
 import { useShopStore } from '../state/shopStore';
 import { Icon, ShopPayBadge } from '../ui/Icons';
+import { useEnterMotion, usePressMotion } from '../ui/motion';
 import { SHOP_COLORS, SHOP_SHADOWS } from '../ui/theme';
 
 interface CheckoutLine {
@@ -43,6 +44,9 @@ export function ShopPaySheet({
 }) {
   const { state, dispatch } = useShopStore();
   const [itemsExpanded, setItemsExpanded] = useState(true);
+  const backdropEnter = useEnterMotion('backdropFade');
+  const sheetEnter = useEnterMotion('sheetRise');
+  const payPress = usePressMotion(0.97);
 
   const store = STORES_BY_ID[storeId];
   const storeItems = state.cartItems.filter((item) => item.storeId === storeId);
@@ -112,6 +116,7 @@ export function ShopPaySheet({
           bottom: 0,
           backgroundColor: 'rgba(17, 17, 17, 0.55)',
         }}
+        onLoaded={backdropEnter}
         onClick={() => dispatch({ type: 'popOverlay' })}
       />
 
@@ -129,6 +134,7 @@ export function ShopPaySheet({
           boxShadow: SHOP_SHADOWS.sheet,
           overflow: 'hidden',
         }}
+        onLoaded={sheetEnter}
       >
         <div
           className="flex flex-col"
@@ -597,6 +603,7 @@ export function ShopPaySheet({
               borderRadius: 999,
               backgroundColor: lines.length > 0 ? SHOP_COLORS.purple : SHOP_COLORS.subtle,
             }}
+            onLoaded={payPress}
             onClick={() => {
               if (lines.length > 0) {
                 dispatch({ type: 'placeOrder', storeId });

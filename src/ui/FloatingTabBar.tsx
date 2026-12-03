@@ -1,6 +1,9 @@
+import { useRef } from 'react';
+import type { View } from '@nativescript/core';
 import type { TabId } from '../model/navigation';
 import { useShopStore } from '../state/shopStore';
 import { Icon, type IconName } from './Icons';
+import { playTapPop, usePressMotion, usePulseOnChange } from './motion';
 import { SHOP_COLORS, SHOP_SHADOWS } from './theme';
 
 interface TabItem {
@@ -17,9 +20,79 @@ const TABS: readonly TabItem[] = [
   { id: 'saved', label: 'Saved', icon: 'heart', activeIcon: 'heartFilled' },
 ];
 
+function TabPill({
+  tab,
+  selected,
+  showBadge,
+  onSelect,
+}: {
+  readonly tab: TabItem;
+  readonly selected: boolean;
+  readonly showBadge: boolean;
+  readonly onSelect: () => void;
+}) {
+  const pillRef = useRef<View | null>(null);
+  const pillPress = usePressMotion(0.93);
+
+  return (
+    <div
+      className="flex flex-col items-center justify-center relative"
+      style={{
+        height: 46,
+        minWidth: 56,
+        borderRadius: 999,
+        paddingLeft: 12,
+        paddingRight: 12,
+        backgroundColor: selected ? SHOP_COLORS.purpleSoft : 'transparent',
+        gap: 2,
+      }}
+      onLoaded={(args) => {
+        pillRef.current = args.object;
+        pillPress(args);
+      }}
+      onClick={() => {
+        playTapPop(pillRef.current);
+        onSelect();
+      }}
+    >
+      <Icon
+        name={selected ? tab.activeIcon : tab.icon}
+        size={21}
+        color={selected ? SHOP_COLORS.purple : SHOP_COLORS.muted}
+      />
+      <span
+        style={{
+          fontSize: 10,
+          fontWeight: selected ? 700 : 600,
+          color: selected ? SHOP_COLORS.purple : SHOP_COLORS.muted,
+        }}
+      >
+        {tab.label}
+      </span>
+      {showBadge ? (
+        <div
+          style={{
+            position: 'absolute',
+            top: 6,
+            right: 12,
+            width: 8,
+            height: 8,
+            borderRadius: 999,
+            backgroundColor: SHOP_COLORS.purple,
+            borderWidth: 1.5,
+            borderColor: '#FFFFFF',
+          }}
+        />
+      ) : null}
+    </div>
+  );
+}
+
 export function FloatingTabBar({ bottomInset }: { readonly bottomInset: number }) {
   const { state, dispatch, totalCartCount, activeOrdersCount } = useShopStore();
   const activeTab = state.navigation.activeTab;
+  const cartPress = usePressMotion(0.92);
+  const badgePulse = usePulseOnChange(totalCartCount, 'badge', 'light');
 
   return (
     <div
@@ -47,55 +120,15 @@ export function FloatingTabBar({ bottomInset }: { readonly bottomInset: number }
           boxShadow: SHOP_SHADOWS.dock,
         }}
       >
-        {TABS.map((tab) => {
-          const selected = activeTab === tab.id;
-          return (
-            <div
-              key={tab.id}
-              className="flex flex-col items-center justify-center relative"
-              style={{
-                height: 46,
-                minWidth: 56,
-                borderRadius: 999,
-                paddingLeft: 12,
-                paddingRight: 12,
-                backgroundColor: selected ? SHOP_COLORS.purpleSoft : 'transparent',
-                gap: 2,
-              }}
-              onClick={() => dispatch({ type: 'selectTab', tab: tab.id })}
-            >
-              <Icon
-                name={selected ? tab.activeIcon : tab.icon}
-                size={21}
-                color={selected ? SHOP_COLORS.purple : SHOP_COLORS.muted}
-              />
-              <span
-                style={{
-                  fontSize: 10,
-                  fontWeight: selected ? 700 : 600,
-                  color: selected ? SHOP_COLORS.purple : SHOP_COLORS.muted,
-                }}
-              >
-                {tab.label}
-              </span>
-              {tab.id === 'orders' && activeOrdersCount > 0 ? (
-                <div
-                  style={{
-                    position: 'absolute',
-                    top: 6,
-                    right: 12,
-                    width: 8,
-                    height: 8,
-                    borderRadius: 999,
-                    backgroundColor: SHOP_COLORS.purple,
-                    borderWidth: 1.5,
-                    borderColor: '#FFFFFF',
-                  }}
-                />
-              ) : null}
-            </div>
-          );
-        })}
+        {TABS.map((tab) => (
+          <TabPill
+            key={tab.id}
+            tab={tab}
+            selected={activeTab === tab.id}
+            showBadge={tab.id === 'orders' && activeOrdersCount > 0}
+            onSelect={() => dispatch({ type: 'selectTab', tab: tab.id })}
+          />
+        ))}
       </div>
 
       <div
@@ -108,6 +141,7 @@ export function FloatingTabBar({ bottomInset }: { readonly bottomInset: number }
           boxShadow: SHOP_SHADOWS.dock,
           flexShrink: 0,
         }}
+        onLoaded={cartPress}
         onClick={() => dispatch({ type: 'pushOverlay', route: { kind: 'cart' } })}
       >
         <Icon name="cart" size={22} color="#FFFFFF" />
@@ -127,6 +161,7 @@ export function FloatingTabBar({ bottomInset }: { readonly bottomInset: number }
               borderWidth: 1.5,
               borderColor: SHOP_COLORS.ink,
             }}
+            onLoaded={badgePulse}
           >
             <span style={{ color: '#FFFFFF', fontSize: 10, fontWeight: 800 }}>
               {totalCartCount}

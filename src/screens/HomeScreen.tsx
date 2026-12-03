@@ -1,9 +1,11 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
+import type { View } from '@nativescript/core';
 import { CATEGORIES, INITIAL_OFFERS, PRODUCTS, STORES_BY_ID } from '../data/catalog';
 import {
   formatMoney,
   orderStatusLabel,
   type CategoryId,
+  type OfferId,
   type Order,
   type OrderMilestoneStatus,
   type Product,
@@ -11,6 +13,12 @@ import {
 } from '../model/types';
 import { useShopStore } from '../state/shopStore';
 import { Icon, ShopWordmark } from '../ui/Icons';
+import {
+  playTapPop,
+  useEnterMotion,
+  usePressMotion,
+  usePulseOnChange,
+} from '../ui/motion';
 import { ProductCard } from '../ui/ProductCard';
 import { RouteMapSvg } from '../ui/RouteMapSvg';
 import { SHOP_COLORS, SHOP_SHADOWS } from '../ui/theme';
@@ -84,6 +92,8 @@ function DeliveryHeroCard({
   const store = STORES_BY_ID[order.storeId];
   const badge = statusBadgeStyle(order.status);
   const leadItem = order.items[0];
+  const heroEnter = useEnterMotion('heroReveal');
+  const heroPress = usePressMotion(0.98);
 
   return (
     <div className="flex flex-col" style={{ gap: 10 }}>
@@ -124,6 +134,10 @@ function DeliveryHeroCard({
           borderColor: SHOP_COLORS.border,
           boxShadow: SHOP_SHADOWS.card,
           overflow: 'hidden',
+        }}
+        onLoaded={(args) => {
+          heroEnter(args);
+          heroPress(args);
         }}
         onClick={onOpenOrder}
       >
@@ -289,6 +303,8 @@ export function HomeScreen({
 }) {
   const { state, dispatch } = useShopStore();
   const [selectedCategory, setSelectedCategory] = useState<CategoryId>('all');
+  const cashPulse = usePulseOnChange(state.shopCashBalanceCents, 'badge', 'light');
+  const offerClaimRefs = useRef<Map<OfferId, View>>(new Map());
 
   const heroOrder = selectHeroOrder(state.orders);
   const followedStores: readonly Store[] = state.followedStoreIds
@@ -325,6 +341,7 @@ export function HomeScreen({
             paddingBottom: 7,
             gap: 6,
           }}
+          onLoaded={cashPulse}
           onClick={() => dispatch({ type: 'pushOverlay', route: { kind: 'shopCash' } })}
         >
           <Icon name="sparkles" size={15} color={SHOP_COLORS.purple} />
@@ -704,9 +721,13 @@ export function HomeScreen({
                           borderColor: 'rgba(255, 255, 255, 0.45)',
                           whiteSpace: 'nowrap',
                         }}
+                        onLoaded={({ object }) => {
+                          offerClaimRefs.current.set(offer.id, object);
+                        }}
                         onClick={(e: unknown) => {
                           stopEventPropagation(e);
                           if (!isClaimed) {
+                            playTapPop(offerClaimRefs.current.get(offer.id) ?? null, 'medium');
                             dispatch({ type: 'claimOffer', offerId: offer.id });
                           }
                         }}

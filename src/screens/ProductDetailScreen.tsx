@@ -1,8 +1,10 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
+import type { View } from '@nativescript/core';
 import { PRODUCTS_BY_ID, STORES_BY_ID } from '../data/catalog';
 import { formatMoney, type ProductId } from '../model/types';
 import { useShopStore } from '../state/shopStore';
 import { Icon, ShopPayBadge } from '../ui/Icons';
+import { playHeartPop, usePressMotion, usePulseOnChange } from '../ui/motion';
 import { SHOP_COLORS, SHOP_SHADOWS } from '../ui/theme';
 
 export function ProductDetailScreen({
@@ -21,6 +23,10 @@ export function ProductDetailScreen({
   const [activeImageIndex, setActiveImageIndex] = useState(0);
   const [selectedColor, setSelectedColor] = useState(product ? product.colors[0].name : '');
   const [selectedSize, setSelectedSize] = useState(product ? product.sizes[0] : '');
+  const heartRef = useRef<View | null>(null);
+  const imagePulse = usePulseOnChange(activeImageIndex, 'image');
+  const addToCartPress = usePressMotion(0.96);
+  const buyNowPress = usePressMotion(0.96);
 
   if (trackedProductId !== productId) {
     setTrackedProductId(productId);
@@ -83,14 +89,16 @@ export function ProductDetailScreen({
               overflow: 'hidden',
             }}
           >
-            <img
-              src={activeImageUrl}
-              style={{
-                width: '100%',
-                height: 340,
-                objectFit: 'cover',
-              }}
-            />
+            <div style={{ width: '100%', height: 340 }} onLoaded={imagePulse}>
+              <img
+                src={activeImageUrl}
+                style={{
+                  width: '100%',
+                  height: 340,
+                  objectFit: 'cover',
+                }}
+              />
+            </div>
 
             <div
               className="flex items-center justify-center"
@@ -127,7 +135,13 @@ export function ProductDetailScreen({
                   backgroundColor: 'rgba(255, 255, 255, 0.94)',
                   boxShadow: SHOP_SHADOWS.floatingBtn,
                 }}
-                onClick={() => dispatch({ type: 'toggleSaveProduct', productId: product.id })}
+                onLoaded={({ object }) => {
+                  heartRef.current = object;
+                }}
+                onClick={() => {
+                  playHeartPop(heartRef.current);
+                  dispatch({ type: 'toggleSaveProduct', productId: product.id });
+                }}
               >
                 <Icon
                   name={isSaved ? 'heartFilled' : 'heart'}
@@ -587,6 +601,7 @@ export function ProductDetailScreen({
             borderColor: SHOP_COLORS.border,
             flexShrink: 0,
           }}
+          onLoaded={addToCartPress}
           onClick={() =>
             dispatch({
               type: 'addToCart',
@@ -610,6 +625,7 @@ export function ProductDetailScreen({
             flexGrow: 1,
             gap: 6,
           }}
+          onLoaded={buyNowPress}
           onClick={() =>
             dispatch({
               type: 'addToCart',

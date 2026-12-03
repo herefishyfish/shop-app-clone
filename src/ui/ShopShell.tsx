@@ -15,6 +15,7 @@ import { StoreScreen } from '../screens/StoreScreen';
 import { ShopStoreProvider, useShopStore } from '../state/shopStore';
 import { FloatingTabBar } from './FloatingTabBar';
 import { Icon } from './Icons';
+import { useEnterMotion } from './motion';
 import { SHOP_COLORS, SHOP_SHADOWS } from './theme';
 
 function ActiveTabView({
@@ -97,10 +98,35 @@ function OverlayView({
   }
 }
 
+function overlayRouteKey(overlay: OverlayRoute): string {
+  switch (overlay.kind) {
+    case 'none':
+    case 'cart':
+    case 'shopCash':
+      return overlay.kind;
+    case 'product':
+      return `product:${overlay.productId}`;
+    case 'store':
+    case 'shopPay':
+      return `${overlay.kind}:${overlay.storeId}`;
+    case 'order':
+      return `order:${overlay.orderId}`;
+    default: {
+      const _exhaustive: never = overlay;
+      return _exhaustive;
+    }
+  }
+}
+
 function Shell() {
   const { state, dispatch } = useShopStore();
   const [insets, setInsets] = useState<Insets>(() => safeAreaInsets());
   const overlay = currentOverlay(state.navigation);
+  const shouldAnimateOverlay = overlay.kind !== 'none' && overlay.kind !== 'shopPay';
+  const overlayKey = shouldAnimateOverlay ? overlayRouteKey(overlay) : undefined;
+  const tabEnter = useEnterMotion('tabFade', state.navigation.activeTab);
+  const overlayEnter = useEnterMotion('overlaySlideUp', overlayKey);
+  const toastEnter = useEnterMotion('toastPop', state.toastMessage ?? '');
   const navRef = useRef(state.navigation);
   navRef.current = state.navigation;
 
@@ -145,7 +171,7 @@ function Shell() {
         setInsets(safeAreaInsets());
       }}
     >
-      <div className="h-full w-full">
+      <div className="h-full w-full" onLoaded={tabEnter}>
         <ActiveTabView
           tab={state.navigation.activeTab}
           topInset={insets.top}
@@ -164,6 +190,7 @@ function Shell() {
             right: 0,
             bottom: 0,
           }}
+          onLoaded={shouldAnimateOverlay ? overlayEnter : undefined}
         >
           <OverlayView overlay={overlay} topInset={insets.top} bottomInset={insets.bottom} />
         </div>
@@ -191,6 +218,7 @@ function Shell() {
               gap: 8,
               boxShadow: SHOP_SHADOWS.dock,
             }}
+            onLoaded={toastEnter}
             onClick={() => dispatch({ type: 'clearToast' })}
           >
             <Icon name="check" size={15} color="#A78BFA" />

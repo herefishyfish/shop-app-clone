@@ -1,4 +1,5 @@
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import type { View } from '@nativescript/core';
 import { PRODUCTS_BY_ID, STORES_BY_ID } from '../data/catalog';
 import {
   ORDER_STATUS_SEQUENCE,
@@ -10,6 +11,7 @@ import {
 } from '../model/types';
 import { useShopStore } from '../state/shopStore';
 import { Icon } from '../ui/Icons';
+import { playOrderCelebration, usePressMotion, usePulseOnChange } from '../ui/motion';
 import { RouteMapSvg } from '../ui/RouteMapSvg';
 import { SHOP_COLORS, SHOP_SHADOWS } from '../ui/theme';
 
@@ -67,6 +69,39 @@ export function OrderDetailScreen({
   }, [copied]);
 
   const order = state.orders.find((o) => o.id === orderId);
+  const rootRef = useRef<View | null>(null);
+  const celebratedOrderIdRef = useRef<OrderId | null>(null);
+  const celebrationCleanupRef = useRef<(() => void) | undefined>(undefined);
+  const statusPulse = usePulseOnChange(order?.status ?? '', 'status', 'medium');
+  const simulatePress = usePressMotion(0.96);
+
+  const freshOrderId =
+    order && order.status === 'ordered' && order.timeline[0]?.timestamp === 'Just now'
+      ? order.id
+      : null;
+
+  const triggerCelebration = useCallback(
+    (target: View | null) => {
+      if (!freshOrderId || !target || celebratedOrderIdRef.current === freshOrderId) {
+        return;
+      }
+      celebratedOrderIdRef.current = freshOrderId;
+      celebrationCleanupRef.current?.();
+      celebrationCleanupRef.current = playOrderCelebration(target);
+    },
+    [freshOrderId],
+  );
+
+  useEffect(() => {
+    triggerCelebration(rootRef.current);
+  }, [triggerCelebration]);
+
+  useEffect(() => {
+    return () => {
+      celebrationCleanupRef.current?.();
+      celebrationCleanupRef.current = undefined;
+    };
+  }, []);
 
   if (!order) {
     return (
@@ -105,7 +140,14 @@ export function OrderDetailScreen({
   const stepAccentColor = isDelivered ? SHOP_COLORS.green : SHOP_COLORS.purple;
 
   return (
-    <div className="flex flex-col h-full w-full" style={{ backgroundColor: SHOP_COLORS.white }}>
+    <div
+      className="flex flex-col h-full w-full"
+      style={{ backgroundColor: SHOP_COLORS.white }}
+      onLoaded={({ object }) => {
+        rootRef.current = object;
+        triggerCelebration(object);
+      }}
+    >
       <scroll className="h-full w-full">
         <div
           className="flex flex-col"
@@ -173,7 +215,7 @@ export function OrderDetailScreen({
           </div>
 
           <div className="flex flex-col" style={{ padding: 16, gap: 18 }}>
-            <div className="flex flex-col" style={{ gap: 8 }}>
+            <div className="flex flex-col" style={{ gap: 8 }} onLoaded={statusPulse}>
               <div className="flex flex-row items-center">
                 <div
                   style={{
@@ -223,6 +265,7 @@ export function OrderDetailScreen({
                       fontSize: 13,
                       fontWeight: 700,
                     }}
+                    onLoaded={simulatePress}
                     onClick={() =>
                       dispatch({ type: 'advanceOrderStatus', orderId: order.id })
                     }
