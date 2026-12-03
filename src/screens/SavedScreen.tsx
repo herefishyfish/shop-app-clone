@@ -119,6 +119,7 @@ export function SavedScreen({
               />
             ) : (
               <div
+                key="saved-products-grid"
                 style={{
                   display: 'grid',
                   gridTemplateColumns: '1fr 1fr',
@@ -145,7 +146,7 @@ export function SavedScreen({
               onExplore={() => dispatch({ type: 'selectTab', tab: 'search' })}
             />
           ) : (
-            <div className="flex flex-col" style={{ gap: 12 }}>
+            <div key="saved-shops-list" className="flex flex-col" style={{ gap: 12 }}>
               {followedStores.map((store, index) => (
                 <SavedShopRow
                   key={store.id}

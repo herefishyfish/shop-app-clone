@@ -578,6 +578,7 @@ export function SearchScreen({
 
             {matchingProducts.length > 0 ? (
               <div
+                key="search-results-grid"
                 style={{
                   display: 'grid',
                   gridTemplateColumns: '1fr 1fr',
@@ -598,69 +599,77 @@ export function SearchScreen({
               </div>
             ) : (
               <div
-                className="flex flex-col items-center justify-center"
+                key="search-empty-state"
                 style={{
-                  marginLeft: 16,
-                  marginRight: 16,
-                  marginTop: 8,
-                  paddingTop: 32,
-                  paddingBottom: 32,
-                  paddingLeft: 24,
-                  paddingRight: 24,
-                  borderRadius: 20,
-                  backgroundColor: SHOP_COLORS.surface,
-                  gap: 12,
+                  width: '100%',
+                  paddingLeft: 16,
+                  paddingRight: 16,
+                  paddingTop: 8,
                 }}
               >
                 <div
-                  className="flex items-center justify-center"
+                  className="flex flex-col items-center justify-center"
                   style={{
-                    width: 56,
-                    height: 56,
-                    borderRadius: 999,
-                    backgroundColor: SHOP_COLORS.purpleSoft,
+                    width: '100%',
+                    paddingTop: 32,
+                    paddingBottom: 32,
+                    paddingLeft: 24,
+                    paddingRight: 24,
+                    borderRadius: 20,
+                    backgroundColor: SHOP_COLORS.surface,
+                    gap: 12,
                   }}
                 >
-                  <Icon name="search" size={26} color={SHOP_COLORS.purple} />
+                  <div
+                    className="flex items-center justify-center"
+                    style={{
+                      width: 56,
+                      height: 56,
+                      borderRadius: 999,
+                      backgroundColor: SHOP_COLORS.purpleSoft,
+                    }}
+                  >
+                    <Icon name="search" size={26} color={SHOP_COLORS.purple} />
+                  </div>
+                  <span
+                    className="text-center"
+                    style={{
+                      fontSize: 17,
+                      fontWeight: 700,
+                      color: SHOP_COLORS.ink,
+                    }}
+                  >
+                    No matching products
+                  </span>
+                  <span
+                    className="text-center"
+                    style={{
+                      fontSize: 13,
+                      color: SHOP_COLORS.muted,
+                      lineHeight: '19px',
+                    }}
+                  >
+                    Try searching another keyword or reset your category and sort filters.
+                  </span>
+                  <button
+                    style={{
+                      marginTop: 4,
+                      backgroundColor: SHOP_COLORS.purple,
+                      color: SHOP_COLORS.white,
+                      borderRadius: 999,
+                      paddingLeft: 20,
+                      paddingRight: 20,
+                      paddingTop: 11,
+                      paddingBottom: 11,
+                      fontSize: 14,
+                      fontWeight: 700,
+                      borderWidth: 0,
+                    }}
+                    onClick={resetFilters}
+                  >
+                    Reset filters
+                  </button>
                 </div>
-                <span
-                  style={{
-                    fontSize: 17,
-                    fontWeight: 700,
-                    color: SHOP_COLORS.ink,
-                    textAlign: 'center',
-                  }}
-                >
-                  No matching products
-                </span>
-                <span
-                  style={{
-                    fontSize: 13,
-                    color: SHOP_COLORS.muted,
-                    textAlign: 'center',
-                    lineHeight: '19px',
-                  }}
-                >
-                  Try searching another keyword or reset your category and sort filters.
-                </span>
-                <button
-                  style={{
-                    marginTop: 4,
-                    backgroundColor: SHOP_COLORS.purple,
-                    color: SHOP_COLORS.white,
-                    borderRadius: 999,
-                    paddingLeft: 20,
-                    paddingRight: 20,
-                    paddingTop: 11,
-                    paddingBottom: 11,
-                    fontSize: 14,
-                    fontWeight: 700,
-                    borderWidth: 0,
-                  }}
-                  onClick={resetFilters}
-                >
-                  Reset filters
-                </button>
               </div>
             )}
           </div>
