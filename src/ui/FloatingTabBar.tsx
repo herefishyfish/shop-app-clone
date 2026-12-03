@@ -3,7 +3,14 @@ import type { View } from '@nativescript/core';
 import type { TabId } from '../model/navigation';
 import { useShopStore } from '../state/shopStore';
 import { Icon, type IconName } from './Icons';
-import { playTapPop, usePressMotion, usePulseOnChange } from './motion';
+import {
+  playIconHop,
+  playTapPop,
+  useAmbientPulse,
+  useEnterMotion,
+  usePressMotion,
+  usePulseOnChange,
+} from './motion';
 import { SHOP_COLORS, SHOP_SHADOWS } from './theme';
 
 interface TabItem {
@@ -32,7 +39,9 @@ function TabPill({
   readonly onSelect: () => void;
 }) {
   const pillRef = useRef<View | null>(null);
+  const iconRef = useRef<View | null>(null);
   const pillPress = usePressMotion(0.93);
+  const dotPulse = useAmbientPulse(showBadge, 1.38);
 
   return (
     <div
@@ -52,14 +61,22 @@ function TabPill({
       }}
       onClick={() => {
         playTapPop(pillRef.current);
+        playIconHop(iconRef.current);
         onSelect();
       }}
     >
-      <Icon
-        name={selected ? tab.activeIcon : tab.icon}
-        size={21}
-        color={selected ? SHOP_COLORS.purple : SHOP_COLORS.muted}
-      />
+      <div
+        className="flex items-center justify-center"
+        onLoaded={({ object }) => {
+          iconRef.current = object;
+        }}
+      >
+        <Icon
+          name={selected ? tab.activeIcon : tab.icon}
+          size={21}
+          color={selected ? SHOP_COLORS.purple : SHOP_COLORS.muted}
+        />
+      </div>
       <span
         style={{
           fontSize: 10,
@@ -82,6 +99,7 @@ function TabPill({
             borderWidth: 1.5,
             borderColor: '#FFFFFF',
           }}
+          onLoaded={dotPulse}
         />
       ) : null}
     </div>
@@ -91,6 +109,7 @@ function TabPill({
 export function FloatingTabBar({ bottomInset }: { readonly bottomInset: number }) {
   const { state, dispatch, totalCartCount, activeOrdersCount } = useShopStore();
   const activeTab = state.navigation.activeTab;
+  const dockEnter = useEnterMotion('cardRise', undefined, 60);
   const cartPress = usePressMotion(0.92);
   const badgePulse = usePulseOnChange(totalCartCount, 'badge', 'light');
 
@@ -104,6 +123,7 @@ export function FloatingTabBar({ bottomInset }: { readonly bottomInset: number }
         bottom: Math.max(12, bottomInset + 6),
         gap: 10,
       }}
+      onLoaded={dockEnter}
     >
       <div
         className="flex flex-row items-center"

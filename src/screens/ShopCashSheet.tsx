@@ -1,8 +1,202 @@
+import { useRef } from 'react';
+import type { View } from '@nativescript/core';
 import { INITIAL_OFFERS, STORES_BY_ID } from '../data/catalog';
-import { formatMoney } from '../model/types';
+import { formatMoney, type ShopCashActivity, type ShopCashOffer } from '../model/types';
 import { useShopStore } from '../state/shopStore';
 import { Icon } from '../ui/Icons';
+import {
+  playMiniSparkle,
+  useAnimatedGradient,
+  useEnterMotion,
+  usePressMotion,
+  usePulseOnChange,
+  useStaggerEnter,
+} from '../ui/motion';
 import { SHOP_COLORS, SHOP_SHADOWS } from '../ui/theme';
+
+const AURORA_COLORS_A = ['#5433EB', '#7C3AED', '#4F46E5'] as const;
+const AURORA_COLORS_B = ['#6D28D9', '#5433EB', '#9333EA'] as const;
+
+function WalletOfferCard({
+  offer,
+  index,
+  claimed,
+  onClaim,
+}: {
+  readonly offer: ShopCashOffer;
+  readonly index: number;
+  readonly claimed: boolean;
+  readonly onClaim: () => void;
+}) {
+  const store = STORES_BY_ID[offer.storeId];
+  const cardEnter = useStaggerEnter(index, 'cardRise', undefined, 60, 5);
+  const btnRef = useRef<View | null>(null);
+
+  return (
+    <div
+      className="flex flex-col"
+      style={{
+        borderRadius: 18,
+        padding: 14,
+        backgroundColor: SHOP_COLORS.white,
+        borderWidth: 1,
+        borderColor: SHOP_COLORS.border,
+        boxShadow: SHOP_SHADOWS.card,
+        gap: 12,
+      }}
+      onLoaded={cardEnter}
+    >
+      <div className="flex flex-row items-start" style={{ gap: 12 }}>
+        <div
+          className="flex items-center justify-center"
+          style={{
+            width: 44,
+            height: 44,
+            borderRadius: 14,
+            backgroundColor: offer.gradientStart,
+            backgroundImage: `linear-gradient(135deg, ${offer.gradientStart}, ${offer.gradientEnd})`,
+            flexShrink: 0,
+          }}
+        >
+          <span
+            style={{
+              fontSize: 13,
+              fontWeight: 800,
+              color: SHOP_COLORS.white,
+            }}
+          >
+            {store?.initials ?? 'SC'}
+          </span>
+        </div>
+
+        <div className="flex flex-col" style={{ flexGrow: 1, flexShrink: 1, gap: 3 }}>
+          <span style={{ fontSize: 15, fontWeight: 700, color: SHOP_COLORS.ink }}>
+            {offer.title}
+          </span>
+          <span style={{ fontSize: 12, color: SHOP_COLORS.inkSecondary }}>
+            {offer.subtitle}
+          </span>
+          <span style={{ fontSize: 11, color: SHOP_COLORS.muted, marginTop: 2 }}>
+            {`Min spend ${formatMoney(offer.minSpendCents)} · ${offer.expiresLabel}`}
+          </span>
+        </div>
+      </div>
+
+      <div className="flex flex-row items-center justify-between">
+        <span
+          style={{
+            fontSize: 12,
+            fontWeight: 700,
+            color: claimed ? SHOP_COLORS.green : SHOP_COLORS.purple,
+          }}
+        >
+          {`+${formatMoney(offer.bonusCents)} bonus`}
+        </span>
+
+        <div
+          className="flex flex-row items-center justify-center"
+          style={{
+            height: 36,
+            borderRadius: 999,
+            paddingLeft: 16,
+            paddingRight: 16,
+            gap: 5,
+            backgroundColor: claimed ? SHOP_COLORS.greenSoft : SHOP_COLORS.purple,
+          }}
+          onLoaded={({ object }) => {
+            btnRef.current = object;
+          }}
+          onClick={() => {
+            if (!claimed) {
+              playMiniSparkle(btnRef.current);
+              onClaim();
+            }
+          }}
+        >
+          {claimed ? <Icon name="check" size={14} color={SHOP_COLORS.green} /> : null}
+          <span
+            style={{
+              fontSize: 13,
+              fontWeight: 700,
+              color: claimed ? SHOP_COLORS.green : SHOP_COLORS.white,
+            }}
+          >
+            {claimed ? 'Claimed' : 'Claim'}
+          </span>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function ActivityRow({
+  entry,
+  index,
+  isLast,
+}: {
+  readonly entry: ShopCashActivity;
+  readonly index: number;
+  readonly isLast: boolean;
+}) {
+  const rowEnter = useStaggerEnter(index, 'slideFromLeft', undefined, 45, 7);
+  const isEarned = entry.deltaCents >= 0;
+
+  return (
+    <div
+      className="flex flex-row items-center justify-between"
+      style={{
+        paddingTop: 12,
+        paddingBottom: 12,
+        borderBottomWidth: isLast ? 0 : 1,
+        borderBottomColor: SHOP_COLORS.border,
+        gap: 12,
+      }}
+      onLoaded={rowEnter}
+    >
+      <div
+        className="flex flex-row items-center"
+        style={{ gap: 10, flexGrow: 1, flexShrink: 1 }}
+      >
+        <div
+          className="flex items-center justify-center"
+          style={{
+            width: 34,
+            height: 34,
+            borderRadius: 999,
+            backgroundColor: isEarned ? SHOP_COLORS.greenSoft : SHOP_COLORS.white,
+            flexShrink: 0,
+          }}
+        >
+          <Icon
+            name={isEarned ? 'sparkles' : 'cart'}
+            size={16}
+            color={isEarned ? SHOP_COLORS.green : SHOP_COLORS.ink}
+          />
+        </div>
+
+        <div className="flex flex-col" style={{ flexShrink: 1, gap: 2 }}>
+          <span style={{ fontSize: 13, fontWeight: 600, color: SHOP_COLORS.ink }}>
+            {entry.title}
+          </span>
+          <span style={{ fontSize: 11, color: SHOP_COLORS.muted }}>
+            {entry.dateLabel}
+          </span>
+        </div>
+      </div>
+
+      <span
+        style={{
+          fontSize: 14,
+          fontWeight: 800,
+          color: isEarned ? SHOP_COLORS.green : SHOP_COLORS.ink,
+          flexShrink: 0,
+        }}
+      >
+        {isEarned ? `+${formatMoney(entry.deltaCents)}` : formatMoney(entry.deltaCents)}
+      </span>
+    </div>
+  );
+}
 
 export function ShopCashSheet({
   topInset,
@@ -12,6 +206,10 @@ export function ShopCashSheet({
   readonly bottomInset: number;
 }) {
   const { state, dispatch } = useShopStore();
+  const closePress = usePressMotion(0.9);
+  const heroEnter = useEnterMotion('heroReveal');
+  const heroAurora = useAnimatedGradient(AURORA_COLORS_A, AURORA_COLORS_B, 128, 308, 4600);
+  const balancePulse = usePulseOnChange(state.shopCashBalanceCents, 'price', 'light');
 
   return (
     <div
@@ -40,6 +238,7 @@ export function ShopCashSheet({
               borderRadius: 999,
               backgroundColor: SHOP_COLORS.surface,
             }}
+            onLoaded={closePress}
             onClick={() => dispatch({ type: 'popOverlay' })}
           >
             <Icon name="close" size={18} color={SHOP_COLORS.ink} />
@@ -88,6 +287,10 @@ export function ShopCashSheet({
               boxShadow: SHOP_SHADOWS.card,
               gap: 10,
             }}
+            onLoaded={(args) => {
+              heroEnter(args);
+              heroAurora(args);
+            }}
           >
             <div
               className="flex flex-row items-center"
@@ -123,6 +326,7 @@ export function ShopCashSheet({
                 letterSpacing: -1,
                 lineHeight: '46px',
               }}
+              onLoaded={balancePulse}
             >
               {formatMoney(state.shopCashBalanceCents)}
             </span>
@@ -148,107 +352,15 @@ export function ShopCashSheet({
             </div>
 
             <div className="flex flex-col" style={{ gap: 12 }}>
-              {INITIAL_OFFERS.map((offer) => {
-                const store = STORES_BY_ID[offer.storeId];
-                const claimed = state.claimedOfferIds.includes(offer.id);
-
-                return (
-                  <div
-                    key={offer.id}
-                    className="flex flex-col"
-                    style={{
-                      borderRadius: 18,
-                      padding: 14,
-                      backgroundColor: SHOP_COLORS.white,
-                      borderWidth: 1,
-                      borderColor: SHOP_COLORS.border,
-                      boxShadow: SHOP_SHADOWS.card,
-                      gap: 12,
-                    }}
-                  >
-                    <div className="flex flex-row items-start" style={{ gap: 12 }}>
-                      <div
-                        className="flex items-center justify-center"
-                        style={{
-                          width: 44,
-                          height: 44,
-                          borderRadius: 14,
-                          backgroundColor: offer.gradientStart,
-                          backgroundImage: `linear-gradient(135deg, ${offer.gradientStart}, ${offer.gradientEnd})`,
-                          flexShrink: 0,
-                        }}
-                      >
-                        <span
-                          style={{
-                            fontSize: 13,
-                            fontWeight: 800,
-                            color: SHOP_COLORS.white,
-                          }}
-                        >
-                          {store?.initials ?? 'SC'}
-                        </span>
-                      </div>
-
-                      <div
-                        className="flex flex-col"
-                        style={{ flexGrow: 1, flexShrink: 1, gap: 3 }}
-                      >
-                        <span style={{ fontSize: 15, fontWeight: 700, color: SHOP_COLORS.ink }}>
-                          {offer.title}
-                        </span>
-                        <span style={{ fontSize: 12, color: SHOP_COLORS.inkSecondary }}>
-                          {offer.subtitle}
-                        </span>
-                        <span style={{ fontSize: 11, color: SHOP_COLORS.muted, marginTop: 2 }}>
-                          {`Min spend ${formatMoney(offer.minSpendCents)} · ${offer.expiresLabel}`}
-                        </span>
-                      </div>
-                    </div>
-
-                    <div className="flex flex-row items-center justify-between">
-                      <span
-                        style={{
-                          fontSize: 12,
-                          fontWeight: 700,
-                          color: claimed ? SHOP_COLORS.green : SHOP_COLORS.purple,
-                        }}
-                      >
-                        {`+${formatMoney(offer.bonusCents)} bonus`}
-                      </span>
-
-                      <div
-                        className="flex flex-row items-center justify-center"
-                        style={{
-                          height: 36,
-                          borderRadius: 999,
-                          paddingLeft: 16,
-                          paddingRight: 16,
-                          gap: 5,
-                          backgroundColor: claimed ? SHOP_COLORS.greenSoft : SHOP_COLORS.purple,
-                        }}
-                        onClick={() => {
-                          if (!claimed) {
-                            dispatch({ type: 'claimOffer', offerId: offer.id });
-                          }
-                        }}
-                      >
-                        {claimed ? (
-                          <Icon name="check" size={14} color={SHOP_COLORS.green} />
-                        ) : null}
-                        <span
-                          style={{
-                            fontSize: 13,
-                            fontWeight: 700,
-                            color: claimed ? SHOP_COLORS.green : SHOP_COLORS.white,
-                          }}
-                        >
-                          {claimed ? 'Claimed' : 'Claim'}
-                        </span>
-                      </div>
-                    </div>
-                  </div>
-                );
-              })}
+              {INITIAL_OFFERS.map((offer, index) => (
+                <WalletOfferCard
+                  key={offer.id}
+                  offer={offer}
+                  index={index}
+                  claimed={state.claimedOfferIds.includes(offer.id)}
+                  onClaim={() => dispatch({ type: 'claimOffer', offerId: offer.id })}
+                />
+              ))}
             </div>
           </div>
 
@@ -268,66 +380,14 @@ export function ShopCashSheet({
                 paddingBottom: 6,
               }}
             >
-              {state.shopCashActivity.map((entry, idx) => {
-                const isEarned = entry.deltaCents >= 0;
-                const isLast = idx === state.shopCashActivity.length - 1;
-
-                return (
-                  <div
-                    key={entry.id}
-                    className="flex flex-row items-center justify-between"
-                    style={{
-                      paddingTop: 12,
-                      paddingBottom: 12,
-                      borderBottomWidth: isLast ? 0 : 1,
-                      borderBottomColor: SHOP_COLORS.border,
-                      gap: 12,
-                    }}
-                  >
-                    <div
-                      className="flex flex-row items-center"
-                      style={{ gap: 10, flexGrow: 1, flexShrink: 1 }}
-                    >
-                      <div
-                        className="flex items-center justify-center"
-                        style={{
-                          width: 34,
-                          height: 34,
-                          borderRadius: 999,
-                          backgroundColor: isEarned ? SHOP_COLORS.greenSoft : SHOP_COLORS.white,
-                          flexShrink: 0,
-                        }}
-                      >
-                        <Icon
-                          name={isEarned ? 'sparkles' : 'cart'}
-                          size={16}
-                          color={isEarned ? SHOP_COLORS.green : SHOP_COLORS.ink}
-                        />
-                      </div>
-
-                      <div className="flex flex-col" style={{ flexShrink: 1, gap: 2 }}>
-                        <span style={{ fontSize: 13, fontWeight: 600, color: SHOP_COLORS.ink }}>
-                          {entry.title}
-                        </span>
-                        <span style={{ fontSize: 11, color: SHOP_COLORS.muted }}>
-                          {entry.dateLabel}
-                        </span>
-                      </div>
-                    </div>
-
-                    <span
-                      style={{
-                        fontSize: 14,
-                        fontWeight: 800,
-                        color: isEarned ? SHOP_COLORS.green : SHOP_COLORS.ink,
-                        flexShrink: 0,
-                      }}
-                    >
-                      {isEarned ? `+${formatMoney(entry.deltaCents)}` : formatMoney(entry.deltaCents)}
-                    </span>
-                  </div>
-                );
-              })}
+              {state.shopCashActivity.map((entry, idx) => (
+                <ActivityRow
+                  key={entry.id}
+                  entry={entry}
+                  index={idx}
+                  isLast={idx === state.shopCashActivity.length - 1}
+                />
+              ))}
             </div>
           </div>
         </div>

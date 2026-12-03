@@ -1,4 +1,5 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
+import type { View } from '@nativescript/core';
 import { PRODUCTS_BY_ID, STORES_BY_ID } from '../data/catalog';
 import {
   formatMoney,
@@ -9,7 +10,14 @@ import {
 } from '../model/types';
 import { useShopStore } from '../state/shopStore';
 import { Icon, ShopPayBadge } from '../ui/Icons';
-import { useEnterMotion, usePressMotion } from '../ui/motion';
+import {
+  playTapPop,
+  triggerHaptic,
+  usePressMotion,
+  usePulseOnChange,
+  useSheetDragDismiss,
+  useSpringSlideX,
+} from '../ui/motion';
 import { SHOP_COLORS, SHOP_SHADOWS } from '../ui/theme';
 
 interface CheckoutLine {
@@ -28,10 +36,134 @@ interface ShippingOption {
   readonly priceLabel: string;
 }
 
+interface PaymentOption {
+  readonly id: PaymentPlan;
+  readonly title: string;
+  readonly subtitle: string;
+}
+
 const SHIPPING_OPTIONS: readonly ShippingOption[] = [
   { speed: 'standard', label: 'Standard', eta: '3-5 days', priceLabel: 'Free' },
   { speed: 'express', label: 'Express', eta: '2 days', priceLabel: '$9.99' },
 ];
+
+function ShippingOptionCard({
+  option,
+  selected,
+  onSelect,
+}: {
+  readonly option: ShippingOption;
+  readonly selected: boolean;
+  readonly onSelect: () => void;
+}) {
+  const cardRef = useRef<View | null>(null);
+  const cardPress = usePressMotion(0.98);
+
+  return (
+    <div
+      className="flex flex-col"
+      style={{
+        flexGrow: 1,
+        flexBasis: 0,
+        borderRadius: 14,
+        padding: 12,
+        borderWidth: 1.5,
+        backgroundColor: selected ? SHOP_COLORS.purpleTint : SHOP_COLORS.white,
+        borderColor: selected ? SHOP_COLORS.purple : SHOP_COLORS.border,
+        gap: 2,
+      }}
+      onLoaded={(args) => {
+        cardRef.current = args.object;
+        cardPress(args);
+      }}
+      onClick={() => {
+        playTapPop(cardRef.current);
+        onSelect();
+      }}
+    >
+      <span
+        style={{
+          fontSize: 13,
+          fontWeight: 700,
+          color: selected ? SHOP_COLORS.purple : SHOP_COLORS.ink,
+        }}
+      >
+        {`${option.label} · ${option.priceLabel}`}
+      </span>
+      <span style={{ fontSize: 11, color: SHOP_COLORS.muted }}>
+        {`(${option.eta})`}
+      </span>
+    </div>
+  );
+}
+
+function PaymentPlanRow({
+  option,
+  selected,
+  onSelect,
+}: {
+  readonly option: PaymentOption;
+  readonly selected: boolean;
+  readonly onSelect: () => void;
+}) {
+  const rowRef = useRef<View | null>(null);
+  const rowPress = usePressMotion(0.98);
+
+  return (
+    <div
+      className="flex flex-row items-center justify-between"
+      style={{
+        borderRadius: 14,
+        padding: 12,
+        borderWidth: 1.5,
+        backgroundColor: selected ? SHOP_COLORS.purpleTint : SHOP_COLORS.white,
+        borderColor: selected ? SHOP_COLORS.purple : SHOP_COLORS.border,
+        gap: 12,
+      }}
+      onLoaded={(args) => {
+        rowRef.current = args.object;
+        rowPress(args);
+      }}
+      onClick={() => {
+        playTapPop(rowRef.current);
+        onSelect();
+      }}
+    >
+      <div className="flex flex-row items-center" style={{ gap: 10, flexShrink: 1 }}>
+        <div
+          className="flex items-center justify-center"
+          style={{
+            width: 20,
+            height: 20,
+            borderRadius: 999,
+            borderWidth: 2,
+            borderColor: selected ? SHOP_COLORS.purple : SHOP_COLORS.subtle,
+            backgroundColor: SHOP_COLORS.white,
+            flexShrink: 0,
+          }}
+        >
+          <div
+            style={{
+              width: 10,
+              height: 10,
+              borderRadius: 999,
+              backgroundColor: selected ? SHOP_COLORS.purple : 'transparent',
+            }}
+          />
+        </div>
+
+        <div className="flex flex-col" style={{ flexShrink: 1, gap: 2 }}>
+          <span style={{ fontSize: 14, fontWeight: 700, color: SHOP_COLORS.ink }}>
+            {option.title}
+          </span>
+          <span style={{ fontSize: 12, color: SHOP_COLORS.muted }}>
+            {option.subtitle}
+          </span>
+        </div>
+      </div>
+    </div>
+  );
+}
 
 export function ShopPaySheet({
   storeId,
@@ -44,8 +176,10 @@ export function ShopPaySheet({
 }) {
   const { state, dispatch } = useShopStore();
   const [itemsExpanded, setItemsExpanded] = useState(true);
-  const backdropEnter = useEnterMotion('backdropFade');
-  const sheetEnter = useEnterMotion('sheetRise');
+  const { onSheetLoaded, onHandleLoaded, onBackdropLoaded } = useSheetDragDismiss({
+    onDismiss: () => dispatch({ type: 'popOverlay' }),
+  });
+  const closePress = usePressMotion(0.9);
   const payPress = usePressMotion(0.97);
 
   const store = STORES_BY_ID[storeId];
@@ -74,18 +208,17 @@ export function ShopPaySheet({
   }
 
   const shippingCents = state.shippingSpeed === 'express' ? 999 : 0;
-  const redeemedCents = state.applyShopCash
+  const shopCashEnabled = state.applyShopCash && state.shopCashBalanceCents > 0;
+  const redeemedCents = shopCashEnabled
     ? Math.min(state.shopCashBalanceCents, subtotalCents)
     : 0;
   const taxCents = Math.round((subtotalCents - redeemedCents) * 0.085);
   const totalCents = Math.max(0, subtotalCents - redeemedCents + shippingCents + taxCents);
   const installmentCents = Math.ceil(totalCents / 4);
+  const thumbSlideX = useSpringSlideX(shopCashEnabled ? 20 : 0);
+  const totalPulse = usePulseOnChange(totalCents, 'price');
 
-  const paymentOptions: readonly {
-    readonly id: PaymentPlan;
-    readonly title: string;
-    readonly subtitle: string;
-  }[] = [
+  const paymentOptions: readonly PaymentOption[] = [
     {
       id: 'card',
       title: 'Visa •••• 4242',
@@ -116,7 +249,7 @@ export function ShopPaySheet({
           bottom: 0,
           backgroundColor: 'rgba(17, 17, 17, 0.55)',
         }}
-        onLoaded={backdropEnter}
+        onLoaded={onBackdropLoaded}
         onClick={() => dispatch({ type: 'popOverlay' })}
       />
 
@@ -134,7 +267,7 @@ export function ShopPaySheet({
           boxShadow: SHOP_SHADOWS.sheet,
           overflow: 'hidden',
         }}
-        onLoaded={sheetEnter}
+        onLoaded={onSheetLoaded}
       >
         <div
           className="flex flex-col"
@@ -148,6 +281,7 @@ export function ShopPaySheet({
             flexShrink: 0,
             gap: 10,
           }}
+          onLoaded={onHandleLoaded}
         >
           <div className="flex items-center justify-center" style={{ width: '100%' }}>
             <div
@@ -189,6 +323,7 @@ export function ShopPaySheet({
                 borderRadius: 999,
                 backgroundColor: SHOP_COLORS.surface,
               }}
+              onLoaded={closePress}
               onClick={() => dispatch({ type: 'popOverlay' })}
             >
               <Icon name="close" size={17} color={SHOP_COLORS.ink} />
@@ -331,39 +466,14 @@ export function ShopPaySheet({
               </span>
 
               <div className="flex flex-row" style={{ gap: 10 }}>
-                {SHIPPING_OPTIONS.map((option) => {
-                  const selected = state.shippingSpeed === option.speed;
-                  return (
-                    <div
-                      key={option.speed}
-                      className="flex flex-col"
-                      style={{
-                        flexGrow: 1,
-                        flexBasis: 0,
-                        borderRadius: 14,
-                        padding: 12,
-                        borderWidth: 1.5,
-                        backgroundColor: selected ? SHOP_COLORS.purpleTint : SHOP_COLORS.white,
-                        borderColor: selected ? SHOP_COLORS.purple : SHOP_COLORS.border,
-                        gap: 2,
-                      }}
-                      onClick={() => dispatch({ type: 'setShippingSpeed', speed: option.speed })}
-                    >
-                      <span
-                        style={{
-                          fontSize: 13,
-                          fontWeight: 700,
-                          color: selected ? SHOP_COLORS.purple : SHOP_COLORS.ink,
-                        }}
-                      >
-                        {`${option.label} · ${option.priceLabel}`}
-                      </span>
-                      <span style={{ fontSize: 11, color: SHOP_COLORS.muted }}>
-                        {`(${option.eta})`}
-                      </span>
-                    </div>
-                  );
-                })}
+                {SHIPPING_OPTIONS.map((option) => (
+                  <ShippingOptionCard
+                    key={option.speed}
+                    option={option}
+                    selected={state.shippingSpeed === option.speed}
+                    onSelect={() => dispatch({ type: 'setShippingSpeed', speed: option.speed })}
+                  />
+                ))}
               </div>
             </div>
 
@@ -373,57 +483,14 @@ export function ShopPaySheet({
               </span>
 
               <div className="flex flex-col" style={{ gap: 8 }}>
-                {paymentOptions.map((option) => {
-                  const selected = state.paymentPlan === option.id;
-                  return (
-                    <div
-                      key={option.id}
-                      className="flex flex-row items-center justify-between"
-                      style={{
-                        borderRadius: 14,
-                        padding: 12,
-                        borderWidth: 1.5,
-                        backgroundColor: selected ? SHOP_COLORS.purpleTint : SHOP_COLORS.white,
-                        borderColor: selected ? SHOP_COLORS.purple : SHOP_COLORS.border,
-                        gap: 12,
-                      }}
-                      onClick={() => dispatch({ type: 'setPaymentPlan', plan: option.id })}
-                    >
-                      <div className="flex flex-row items-center" style={{ gap: 10, flexShrink: 1 }}>
-                        <div
-                          className="flex items-center justify-center"
-                          style={{
-                            width: 20,
-                            height: 20,
-                            borderRadius: 999,
-                            borderWidth: 2,
-                            borderColor: selected ? SHOP_COLORS.purple : SHOP_COLORS.subtle,
-                            backgroundColor: SHOP_COLORS.white,
-                            flexShrink: 0,
-                          }}
-                        >
-                          <div
-                            style={{
-                              width: 10,
-                              height: 10,
-                              borderRadius: 999,
-                              backgroundColor: selected ? SHOP_COLORS.purple : 'transparent',
-                            }}
-                          />
-                        </div>
-
-                        <div className="flex flex-col" style={{ flexShrink: 1, gap: 2 }}>
-                          <span style={{ fontSize: 14, fontWeight: 700, color: SHOP_COLORS.ink }}>
-                            {option.title}
-                          </span>
-                          <span style={{ fontSize: 12, color: SHOP_COLORS.muted }}>
-                            {option.subtitle}
-                          </span>
-                        </div>
-                      </div>
-                    </div>
-                  );
-                })}
+                {paymentOptions.map((option) => (
+                  <PaymentPlanRow
+                    key={option.id}
+                    option={option}
+                    selected={state.paymentPlan === option.id}
+                    onSelect={() => dispatch({ type: 'setPaymentPlan', plan: option.id })}
+                  />
+                ))}
               </div>
             </div>
 
@@ -439,6 +506,7 @@ export function ShopPaySheet({
               }}
               onClick={() => {
                 if (state.shopCashBalanceCents > 0) {
+                  triggerHaptic('light');
                   dispatch({ type: 'setApplyShopCash', enabled: !state.applyShopCash });
                 }
               }}
@@ -479,14 +547,8 @@ export function ShopPaySheet({
                   borderRadius: 999,
                   paddingLeft: 3,
                   paddingRight: 3,
-                  justifyContent:
-                    state.applyShopCash && state.shopCashBalanceCents > 0
-                      ? 'flex-end'
-                      : 'flex-start',
-                  backgroundColor:
-                    state.applyShopCash && state.shopCashBalanceCents > 0
-                      ? SHOP_COLORS.purple
-                      : SHOP_COLORS.subtle,
+                  justifyContent: 'flex-start',
+                  backgroundColor: shopCashEnabled ? SHOP_COLORS.purple : SHOP_COLORS.subtle,
                   flexShrink: 0,
                 }}
               >
@@ -497,6 +559,7 @@ export function ShopPaySheet({
                     borderRadius: 999,
                     backgroundColor: SHOP_COLORS.white,
                   }}
+                  onLoaded={thumbSlideX}
                 />
               </div>
             </div>
@@ -603,7 +666,10 @@ export function ShopPaySheet({
               borderRadius: 999,
               backgroundColor: lines.length > 0 ? SHOP_COLORS.purple : SHOP_COLORS.subtle,
             }}
-            onLoaded={payPress}
+            onLoaded={(args) => {
+              payPress(args);
+              totalPulse(args);
+            }}
             onClick={() => {
               if (lines.length > 0) {
                 dispatch({ type: 'placeOrder', storeId });

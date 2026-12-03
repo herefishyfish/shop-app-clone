@@ -4,8 +4,151 @@ import { PRODUCTS_BY_ID, STORES_BY_ID } from '../data/catalog';
 import { formatMoney, type ProductId } from '../model/types';
 import { useShopStore } from '../state/shopStore';
 import { Icon, ShopPayBadge } from '../ui/Icons';
-import { playHeartPop, usePressMotion, usePulseOnChange } from '../ui/motion';
+import {
+  playHeartPop,
+  playJellyPop,
+  playTapPop,
+  usePressMotion,
+  usePulseOnChange,
+} from '../ui/motion';
 import { SHOP_COLORS, SHOP_SHADOWS } from '../ui/theme';
+
+function GalleryThumbButton({
+  url,
+  active,
+  backdropHex,
+  onSelect,
+}: {
+  readonly url: string;
+  readonly active: boolean;
+  readonly backdropHex: string;
+  readonly onSelect: () => void;
+}) {
+  const thumbRef = useRef<View | null>(null);
+  const thumbPress = usePressMotion(0.92);
+
+  return (
+    <div
+      style={{
+        width: 38,
+        height: 38,
+        borderRadius: 10,
+        overflow: 'hidden',
+        borderWidth: 2,
+        borderColor: active ? SHOP_COLORS.purple : 'transparent',
+        backgroundColor: backdropHex,
+      }}
+      onLoaded={(args) => {
+        thumbRef.current = args.object;
+        thumbPress(args);
+      }}
+      onClick={() => {
+        playTapPop(thumbRef.current);
+        onSelect();
+      }}
+    >
+      <img
+        src={url}
+        style={{
+          width: 38,
+          height: 38,
+          objectFit: 'cover',
+        }}
+      />
+    </div>
+  );
+}
+
+function ColorSwatchButton({
+  hex,
+  active,
+  onSelect,
+}: {
+  readonly hex: string;
+  readonly active: boolean;
+  readonly onSelect: () => void;
+}) {
+  const swatchRef = useRef<View | null>(null);
+
+  return (
+    <div
+      className="flex items-center justify-center"
+      style={{
+        width: 40,
+        height: 40,
+        borderRadius: 999,
+        borderWidth: 2,
+        borderColor: active ? SHOP_COLORS.purple : 'transparent',
+        backgroundColor: SHOP_COLORS.white,
+      }}
+      onLoaded={({ object }) => {
+        swatchRef.current = object;
+      }}
+      onClick={() => {
+        playJellyPop(swatchRef.current, 'light');
+        onSelect();
+      }}
+    >
+      <div
+        style={{
+          width: 32,
+          height: 32,
+          borderRadius: 999,
+          backgroundColor: hex,
+          borderWidth: 1,
+          borderColor: 'rgba(17, 17, 17, 0.14)',
+        }}
+      />
+    </div>
+  );
+}
+
+function SizePillButton({
+  size,
+  active,
+  onSelect,
+}: {
+  readonly size: string;
+  readonly active: boolean;
+  readonly onSelect: () => void;
+}) {
+  const pillRef = useRef<View | null>(null);
+  const pillPress = usePressMotion(0.94);
+
+  return (
+    <div
+      className="flex items-center justify-center"
+      style={{
+        borderRadius: 999,
+        paddingLeft: 16,
+        paddingRight: 16,
+        paddingTop: 9,
+        paddingBottom: 9,
+        borderWidth: 1,
+        backgroundColor: active ? SHOP_COLORS.ink : SHOP_COLORS.surface,
+        borderColor: active ? SHOP_COLORS.ink : SHOP_COLORS.border,
+      }}
+      onLoaded={(args) => {
+        pillRef.current = args.object;
+        pillPress(args);
+      }}
+      onClick={() => {
+        playTapPop(pillRef.current);
+        onSelect();
+      }}
+    >
+      <span
+        style={{
+          fontSize: 13,
+          fontWeight: 700,
+          color: active ? SHOP_COLORS.white : SHOP_COLORS.ink,
+        }}
+      >
+        {size}
+      </span>
+    </div>
+  );
+}
 
 export function ProductDetailScreen({
   productId,
@@ -24,7 +167,13 @@ export function ProductDetailScreen({
   const [selectedColor, setSelectedColor] = useState(product ? product.colors[0].name : '');
   const [selectedSize, setSelectedSize] = useState(product ? product.sizes[0] : '');
   const heartRef = useRef<View | null>(null);
+  const addBtnRef = useRef<View | null>(null);
   const imagePulse = usePulseOnChange(activeImageIndex, 'image');
+  const backPress = usePressMotion(0.9);
+  const heartPress = usePressMotion(0.9);
+  const cartPress = usePressMotion(0.9);
+  const cartBadgePulse = usePulseOnChange(totalCartCount, 'badge', 'light');
+  const merchantPress = usePressMotion(0.98);
   const addToCartPress = usePressMotion(0.96);
   const buyNowPress = usePressMotion(0.96);
 
@@ -112,6 +261,7 @@ export function ProductDetailScreen({
                 backgroundColor: 'rgba(255, 255, 255, 0.94)',
                 boxShadow: SHOP_SHADOWS.floatingBtn,
               }}
+              onLoaded={backPress}
               onClick={() => dispatch({ type: 'popOverlay' })}
             >
               <Icon name="chevronLeft" size={20} color={SHOP_COLORS.ink} />
@@ -135,8 +285,9 @@ export function ProductDetailScreen({
                   backgroundColor: 'rgba(255, 255, 255, 0.94)',
                   boxShadow: SHOP_SHADOWS.floatingBtn,
                 }}
-                onLoaded={({ object }) => {
-                  heartRef.current = object;
+                onLoaded={(args) => {
+                  heartRef.current = args.object;
+                  heartPress(args);
                 }}
                 onClick={() => {
                   playHeartPop(heartRef.current);
@@ -159,6 +310,7 @@ export function ProductDetailScreen({
                   backgroundColor: 'rgba(255, 255, 255, 0.94)',
                   boxShadow: SHOP_SHADOWS.floatingBtn,
                 }}
+                onLoaded={cartPress}
                 onClick={() => dispatch({ type: 'pushOverlay', route: { kind: 'cart' } })}
               >
                 <Icon name="cart" size={19} color={SHOP_COLORS.ink} />
@@ -178,6 +330,7 @@ export function ProductDetailScreen({
                       borderWidth: 1.5,
                       borderColor: SHOP_COLORS.white,
                     }}
+                    onLoaded={cartBadgePulse}
                   >
                     <span style={{ color: SHOP_COLORS.white, fontSize: 10, fontWeight: 800 }}>
                       {totalCartCount}
@@ -208,33 +361,15 @@ export function ProductDetailScreen({
                     boxShadow: SHOP_SHADOWS.floatingBtn,
                   }}
                 >
-                  {product.galleryUrls.map((url, idx) => {
-                    const active = idx === activeImageIndex;
-                    return (
-                      <div
-                        key={url}
-                        style={{
-                          width: 38,
-                          height: 38,
-                          borderRadius: 10,
-                          overflow: 'hidden',
-                          borderWidth: 2,
-                          borderColor: active ? SHOP_COLORS.purple : 'transparent',
-                          backgroundColor: product.backdropHex,
-                        }}
-                        onClick={() => setActiveImageIndex(idx)}
-                      >
-                        <img
-                          src={url}
-                          style={{
-                            width: 38,
-                            height: 38,
-                            objectFit: 'cover',
-                          }}
-                        />
-                      </div>
-                    );
-                  })}
+                  {product.galleryUrls.map((url, idx) => (
+                    <GalleryThumbButton
+                      key={url}
+                      url={url}
+                      active={idx === activeImageIndex}
+                      backdropHex={product.backdropHex}
+                      onSelect={() => setActiveImageIndex(idx)}
+                    />
+                  ))}
                 </div>
 
                 <div className="flex flex-row items-center" style={{ gap: 6 }}>
@@ -269,6 +404,7 @@ export function ProductDetailScreen({
                 paddingTop: 10,
                 paddingBottom: 10,
               }}
+              onLoaded={merchantPress}
               onClick={() =>
                 dispatch({ type: 'pushOverlay', route: { kind: 'store', storeId: product.storeId } })
               }
@@ -432,35 +568,14 @@ export function ProductDetailScreen({
               </div>
 
               <div className="flex flex-row items-center flex-wrap" style={{ gap: 10 }}>
-                {product.colors.map((option) => {
-                  const active = option.name === selectedColor;
-                  return (
-                    <div
-                      key={option.name}
-                      className="flex items-center justify-center"
-                      style={{
-                        width: 40,
-                        height: 40,
-                        borderRadius: 999,
-                        borderWidth: 2,
-                        borderColor: active ? SHOP_COLORS.purple : 'transparent',
-                        backgroundColor: SHOP_COLORS.white,
-                      }}
-                      onClick={() => setSelectedColor(option.name)}
-                    >
-                      <div
-                        style={{
-                          width: 32,
-                          height: 32,
-                          borderRadius: 999,
-                          backgroundColor: option.hex,
-                          borderWidth: 1,
-                          borderColor: 'rgba(17, 17, 17, 0.14)',
-                        }}
-                      />
-                    </div>
-                  );
-                })}
+                {product.colors.map((option) => (
+                  <ColorSwatchButton
+                    key={option.name}
+                    hex={option.hex}
+                    active={option.name === selectedColor}
+                    onSelect={() => setSelectedColor(option.name)}
+                  />
+                ))}
               </div>
             </div>
 
@@ -475,36 +590,14 @@ export function ProductDetailScreen({
               </div>
 
               <div className="flex flex-row items-center flex-wrap" style={{ gap: 8 }}>
-                {product.sizes.map((size) => {
-                  const active = size === selectedSize;
-                  return (
-                    <div
-                      key={size}
-                      className="flex items-center justify-center"
-                      style={{
-                        borderRadius: 999,
-                        paddingLeft: 16,
-                        paddingRight: 16,
-                        paddingTop: 9,
-                        paddingBottom: 9,
-                        borderWidth: 1,
-                        backgroundColor: active ? SHOP_COLORS.ink : SHOP_COLORS.surface,
-                        borderColor: active ? SHOP_COLORS.ink : SHOP_COLORS.border,
-                      }}
-                      onClick={() => setSelectedSize(size)}
-                    >
-                      <span
-                        style={{
-                          fontSize: 13,
-                          fontWeight: 700,
-                          color: active ? SHOP_COLORS.white : SHOP_COLORS.ink,
-                        }}
-                      >
-                        {size}
-                      </span>
-                    </div>
-                  );
-                })}
+                {product.sizes.map((size) => (
+                  <SizePillButton
+                    key={size}
+                    size={size}
+                    active={size === selectedSize}
+                    onSelect={() => setSelectedSize(size)}
+                  />
+                ))}
               </div>
             </div>
 
@@ -601,15 +694,19 @@ export function ProductDetailScreen({
             borderColor: SHOP_COLORS.border,
             flexShrink: 0,
           }}
-          onLoaded={addToCartPress}
-          onClick={() =>
+          onLoaded={(args) => {
+            addBtnRef.current = args.object;
+            addToCartPress(args);
+          }}
+          onClick={() => {
+            playTapPop(addBtnRef.current, 'light');
             dispatch({
               type: 'addToCart',
               productId: product.id,
               colorName: selectedColor,
               size: selectedSize,
-            })
-          }
+            });
+          }}
         >
           <span style={{ fontSize: 15, fontWeight: 700, color: SHOP_COLORS.ink }}>
             Add to cart
