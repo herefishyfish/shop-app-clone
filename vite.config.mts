@@ -11,6 +11,9 @@ export default defineConfig(({ mode }) =>
         '@triniwiz/nativescript-masonkit',
         '@triniwiz/nativescript-masonkit/web',
         '@triniwiz/nativescript-masonkit/elements',
+        '@rafaelaugusto/jolt',
+        '@nativescript/canvas',
+        '@nativescript/canvas-svg',
       ],
     },
     css: {
