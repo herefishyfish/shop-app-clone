@@ -13,13 +13,13 @@ export function RouteMapSvg({
   const w = 360;
   const h = compact ? 120 : 180;
 
-  // Quadratic Bezier path from origin (54, h*0.72) through control (w*0.48, h*0.18) to dest (w-54, h*0.36)
-  const x0 = 52;
-  const y0 = Math.round(h * 0.72);
+  // Quadratic Bezier path kept below top floating pills so badges never overlap route pins
+  const x0 = 48;
+  const y0 = Math.round(h * 0.78);
   const cx = Math.round(w * 0.48);
-  const cy = Math.round(h * 0.16);
-  const x1 = w - 52;
-  const y1 = Math.round(h * 0.38);
+  const cy = Math.round(h * 0.34);
+  const x1 = w - 48;
+  const y1 = Math.round(h * 0.56);
 
   const t = clamped;
   const inv = 1 - t;
@@ -29,13 +29,13 @@ export function RouteMapSvg({
   const subCx = Math.round(x0 + (cx - x0) * t);
   const subCy = Math.round(y0 + (cy - y0) * t);
 
-  const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${w} ${h}" width="${w}" height="${h}">
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${w} ${h}" preserveAspectRatio="xMidYMid slice">
     <rect width="${w}" height="${h}" fill="#EEF1F6"/>
     <path d="M-10 ${Math.round(h * 0.86)} Q 90 ${Math.round(h * 0.65)} 175 ${Math.round(h * 0.88)} T 370 ${Math.round(h * 0.76)} L 370 ${h} L -10 ${h} Z" fill="#DCE8F8"/>
     <rect x="18" y="14" width="76" height="36" rx="8" fill="#E1ECE4"/>
-    <rect x="242" y="${Math.round(h * 0.58)}" width="92" height="34" rx="8" fill="#E1ECE4"/>
-    <path d="M0 ${Math.round(h * 0.34)} L ${w} ${Math.round(h * 0.24)}" stroke="#FFFFFF" stroke-width="5"/>
-    <path d="M0 ${Math.round(h * 0.64)} L ${w} ${Math.round(h * 0.56)}" stroke="#FFFFFF" stroke-width="4"/>
+    <rect x="242" y="${Math.round(h * 0.62)}" width="92" height="34" rx="8" fill="#E1ECE4"/>
+    <path d="M0 ${Math.round(h * 0.38)} L ${w} ${Math.round(h * 0.28)}" stroke="#FFFFFF" stroke-width="5"/>
+    <path d="M0 ${Math.round(h * 0.68)} L ${w} ${Math.round(h * 0.60)}" stroke="#FFFFFF" stroke-width="4"/>
     <path d="M112 0 L 92 ${h}" stroke="#FFFFFF" stroke-width="4.5"/>
     <path d="M236 0 L 254 ${h}" stroke="#FFFFFF" stroke-width="4.5"/>
     <path d="M174 0 L 174 ${h}" stroke="#FFFFFF" stroke-width="2.5"/>
@@ -56,7 +56,7 @@ export function RouteMapSvg({
         overflow: 'hidden',
       }}
     >
-      <svg src={svg} style={{ width: '100%', height }} />
+      <svg src={svg} gpu={false} sync={true} threaded={false} style={{ width: '100%', height }} />
     </div>
   );
 }

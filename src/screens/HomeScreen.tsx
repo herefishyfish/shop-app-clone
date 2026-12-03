@@ -468,9 +468,10 @@ export function HomeScreen({
                       <span
                         style={{
                           color: store.avatarTextHex,
-                          fontSize: 18,
+                          fontSize: 17,
                           fontWeight: 800,
                           letterSpacing: -0.4,
+                          marginBottom: store.shopCashBoostLabel ? 8 : 0,
                         }}
                       >
                         {store.initials}
@@ -480,7 +481,7 @@ export function HomeScreen({
                         <div
                           style={{
                             position: 'absolute',
-                            bottom: -5,
+                            bottom: -7,
                             backgroundColor: SHOP_COLORS.purple,
                             borderRadius: 999,
                             paddingLeft: 6,

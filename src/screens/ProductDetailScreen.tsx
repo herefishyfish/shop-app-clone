@@ -330,7 +330,7 @@ export function ProductDetailScreen({
               <div className="flex flex-row items-center" style={{ gap: 6, marginTop: 2 }}>
                 <Icon name="star" size={14} color={SHOP_COLORS.ink} />
                 <span style={{ fontSize: 13, fontWeight: 600, color: SHOP_COLORS.ink }}>
-                  {`${product.rating.toFixed(1)} ★ (${product.reviewCount.toLocaleString()} reviews)`}
+                  {`${product.rating.toFixed(1)} (${product.reviewCount.toLocaleString()} reviews)`}
                 </span>
               </div>
 

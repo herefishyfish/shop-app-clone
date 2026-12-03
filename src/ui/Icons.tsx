@@ -90,7 +90,15 @@ export function Icon({
   readonly color?: string;
 }) {
   const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="${size}" height="${size}">${iconMarkup(name, color)}</svg>`;
-  return <svg src={svg} style={{ width: size, height: size, flexShrink: 0 }} />;
+  return (
+    <svg
+      src={svg}
+      gpu={false}
+      sync={true}
+      threaded={false}
+      style={{ width: size, height: size, flexShrink: 0 }}
+    />
+  );
 }
 
 export function ShopWordmark({ height = 26, color = SHOP_COLORS.purple }: { readonly height?: number; readonly color?: string }) {

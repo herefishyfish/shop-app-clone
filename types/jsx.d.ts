@@ -15,6 +15,9 @@ declare module 'react' {
 
   interface SVGAttributes<T> {
     src?: string;
+    gpu?: boolean;
+    sync?: boolean;
+    threaded?: boolean;
   }
 
   namespace JSX {

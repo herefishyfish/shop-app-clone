@@ -64,7 +64,9 @@ export function ProductCard({
               paddingBottom: 3,
             }}
           >
-            <span style={{ color: '#FFFFFF', fontSize: 10, fontWeight: 700 }}>{product.badge}</span>
+            <span style={{ color: '#FFFFFF', fontSize: 10, fontWeight: 700, whiteSpace: 'nowrap' }}>
+              {product.badge}
+            </span>
           </div>
         ) : null}
 
